@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { apiRequest } from "../api/client";
 import { ErrorState, LoadingState } from "../components/DataState";
+import { PageHeader, Panel, StatusBadge } from "../components/UiPrimitives";
 
 export const TrendsPage: React.FC = () => {
   const [data, setData] = useState<any>(null);
@@ -15,94 +16,101 @@ export const TrendsPage: React.FC = () => {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <LoadingState label="Computing seasonal indices and emerging product velocity..." />;
+  if (loading) return <LoadingState label="Computing seasonal indices and emerging demand slopes..." />;
   if (error) return <ErrorState message={error} />;
   if (!data) return null;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Shopping Trend Prediction</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Seasonal demand indices, festival peak windows, category momentum, and emerging SKU velocity.
-        </p>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Shopping Trend Prediction"
+        subtitle="12-month seasonal demand index, festival peak windows, category momentum, and emerging SKU demand slopes."
+      />
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-2">
-          <h2 className="text-sm font-semibold text-slate-900">12-Month Seasonal Demand Index</h2>
-          <div className="mt-4 h-68">
+      <div className="grid gap-4 lg:grid-cols-12">
+        <Panel title="12-Month Seasonal Demand Index" className="lg:col-span-8">
+          <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.seasonal_trends}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="month" tick={{ fontSize: 11 }} />
                 <YAxis tick={{ fontSize: 11 }} />
                 <Tooltip />
-                <Bar dataKey="seasonal_index" fill="#2563eb" radius={[4, 4, 0, 0]} name="Seasonal Index" />
+                <Bar dataKey="seasonal_index" fill="#1d4ed8" radius={[3, 3, 0, 0]} name="Seasonal Index" />
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </Panel>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="text-sm font-semibold text-slate-900">Predicted Peak Windows</h2>
-          <div className="mt-4 space-y-3">
+        <Panel title="Predicted Peak Windows & Category Momentum" className="lg:col-span-4">
+          <div className="space-y-2.5">
             {data.peak_windows?.map((w: any) => (
-              <div key={w.month} className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+              <div key={w.month} className="rounded border border-slate-200 bg-slate-50 p-2.5 text-xs">
                 <div className="flex justify-between font-semibold text-slate-900">
                   <span>{w.month}</span>
-                  <span>Index {w.seasonal_index}x</span>
+                  <span className="tabular-nums">{w.seasonal_index}x</span>
                 </div>
-                <p className="mt-1 text-slate-600">
-                  {w.season_label} · ${w.historical_revenue.toLocaleString()} revenue
+                <p className="mt-0.5 text-[11px] text-slate-600">
+                  {w.season_label} · ${w.historical_revenue.toLocaleString()}
                 </p>
               </div>
             ))}
           </div>
-        </div>
+          <div className="mt-4 border-t border-slate-200 pt-3">
+            <p className="text-xs font-semibold text-slate-800">Category 45d Momentum</p>
+            <div className="mt-2 space-y-1.5 text-xs">
+              {(data.category_predictions || []).slice(0, 5).map((c: any) => (
+                <div key={c.category} className="flex justify-between">
+                  <span className="text-slate-600">{c.category}</span>
+                  <span className="font-semibold tabular-nums">
+                    {c.momentum_pct >= 0 ? "+" : ""}
+                    {c.momentum_pct}%
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Panel>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="text-sm font-semibold text-slate-900">Emerging Product Demand Predictions</h2>
-        <div className="mt-4 overflow-x-auto">
+      <Panel title="Emerging Product Demand Predictions" noPadding>
+        <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2">Product</th>
-                <th className="py-2">Category</th>
-                <th className="py-2">Recent 45d Units</th>
-                <th className="py-2">Growth %</th>
-                <th className="py-2">Projected 30d</th>
-                <th className="py-2">Status</th>
+              <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-500">
+                <th className="px-4 py-2">SKU</th>
+                <th className="px-4 py-2">Product</th>
+                <th className="px-4 py-2">Category</th>
+                <th className="px-4 py-2 text-right">45d Units</th>
+                <th className="px-4 py-2 text-right">Growth %</th>
+                <th className="px-4 py-2 text-right">Weekly Slope</th>
+                <th className="px-4 py-2 text-right">Proj. 30d</th>
+                <th className="px-4 py-2">Status</th>
               </tr>
             </thead>
             <tbody>
               {data.emerging_products?.map((p: any) => (
-                <tr key={p.product_id} className="border-b border-slate-100">
-                  <td className="py-2.5 font-medium text-slate-900">{p.name}</td>
-                  <td className="py-2.5 text-slate-600">{p.category}</td>
-                  <td className="py-2.5 tabular-nums">{p.recent_45d_units}</td>
-                  <td className="py-2.5 tabular-nums">{p.demand_growth_pct}%</td>
-                  <td className="py-2.5 font-semibold tabular-nums">{p.predicted_next_30d_units} units</td>
-                  <td className="py-2.5">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                        p.trend_status === "Surging"
-                          ? "bg-emerald-100 text-emerald-700"
-                          : p.trend_status === "Declining"
-                            ? "bg-rose-100 text-rose-700"
-                            : "bg-slate-100 text-slate-700"
-                      }`}
+                <tr key={p.product_id} className="border-b border-slate-100 hover:bg-slate-50">
+                  <td className="px-4 py-2 font-mono text-[11px] text-slate-500">{p.sku}</td>
+                  <td className="px-4 py-2 font-medium text-slate-900">{p.name}</td>
+                  <td className="px-4 py-2 text-slate-600">{p.category}</td>
+                  <td className="px-4 py-2 text-right tabular-nums">{p.recent_45d_units}</td>
+                  <td className="px-4 py-2 text-right tabular-nums">{p.demand_growth_pct}%</td>
+                  <td className="px-4 py-2 text-right font-mono tabular-nums">{p.weekly_velocity_slope}</td>
+                  <td className="px-4 py-2 text-right font-semibold tabular-nums">{p.predicted_next_30d_units}</td>
+                  <td className="px-4 py-2">
+                    <StatusBadge
+                      tone={p.trend_status === "Surging" ? "success" : p.trend_status === "Declining" ? "danger" : "neutral"}
                     >
                       {p.trend_status}
-                    </span>
+                    </StatusBadge>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </div>
+      </Panel>
     </div>
   );
 };
@@ -129,98 +137,90 @@ export const RecommendationsPage: React.FC = () => {
     void load();
   }, []);
 
-  if (loading || !data) return <LoadingState label="Computing collaborative filtering & association rules..." />;
+  if (loading || !data) return <LoadingState label="Running collaborative filtering & Apriori association mining..." />;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Recommendation &amp; Association Mining Engine
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Item-based cosine similarity, trend-weighted suggestions, and Apriori co-purchase rules.
-          </p>
-        </div>
-        <select
-          value={selectedProduct}
-          onChange={(e) => {
-            setSelectedProduct(e.target.value);
-            void load(e.target.value);
-          }}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
-        >
-          <option value="">Anchor Product (Auto Top SKU)</option>
-          {products.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Recommendation & Association Mining Engine"
+        subtitle="Item-based cosine similarity, trend-weighted suggestions, and co-purchase lift rules."
+        actions={
+          <select
+            value={selectedProduct}
+            onChange={(e) => {
+              setSelectedProduct(e.target.value);
+              void load(e.target.value);
+            }}
+            className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs"
+          >
+            <option value="">Anchor SKU (Auto Top Product)</option>
+            {products.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        }
+      />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="text-sm font-semibold text-slate-900">Similar &amp; Cross-Sell Products</h2>
-          <div className="mt-3 space-y-2.5">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel title="Similar & Cross-Sell Recommendations" noPadding>
+          <div className="divide-y divide-slate-100">
             {data.similar_products?.map((item: any) => (
-              <div key={item.product_id} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-xs">
+              <div key={item.product_id} className="flex items-center justify-between px-4 py-2.5 text-xs">
                 <div>
-                  <p className="font-semibold text-slate-900">{item.name}</p>
-                  <p className="text-slate-500">{item.reason}</p>
+                  <p className="font-medium text-slate-900">{item.name}</p>
+                  <p className="text-[11px] text-slate-500">{item.reason}</p>
                 </div>
-                <span className="font-semibold text-blue-700 tabular-nums">${item.unit_price}</span>
+                <span className="font-semibold text-slate-900 tabular-nums">${item.unit_price}</span>
               </div>
             ))}
           </div>
-        </div>
+        </Panel>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="text-sm font-semibold text-slate-900">Trending Product Recommendations</h2>
-          <div className="mt-3 space-y-2.5">
+        <Panel title="Trend-Weighted Popularity Recommendations" noPadding>
+          <div className="divide-y divide-slate-100">
             {data.trending_recommendations?.map((item: any) => (
-              <div key={item.product_id} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-xs">
+              <div key={item.product_id} className="flex items-center justify-between px-4 py-2.5 text-xs">
                 <div>
-                  <p className="font-semibold text-slate-900">{item.name}</p>
-                  <p className="text-slate-500">{item.reason}</p>
+                  <p className="font-medium text-slate-900">{item.name}</p>
+                  <p className="text-[11px] text-slate-500">{item.reason}</p>
                 </div>
-                <span className="rounded bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700 tabular-nums">
-                  Score {item.score}
-                </span>
+                <StatusBadge tone="success">Score {item.score}</StatusBadge>
               </div>
             ))}
           </div>
-        </div>
+        </Panel>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="text-sm font-semibold text-slate-900">Frequently Bought Together (Association Rules)</h2>
-        <div className="mt-4 overflow-x-auto">
+      <Panel title="Frequently Bought Together (Association Rule Mining)" noPadding>
+        <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2">If Customer Buys</th>
-                <th className="py-2">Recommend Bundle</th>
-                <th className="py-2">Co-Occurrences</th>
-                <th className="py-2">Confidence</th>
-                <th className="py-2">Lift</th>
+              <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-500">
+                <th className="px-4 py-2">Antecedent Product</th>
+                <th className="px-4 py-2">Consequent Bundle</th>
+                <th className="px-4 py-2 text-right">Co-Occurrences</th>
+                <th className="px-4 py-2 text-right">Support</th>
+                <th className="px-4 py-2 text-right">Confidence</th>
+                <th className="px-4 py-2 text-right">Lift</th>
               </tr>
             </thead>
             <tbody>
               {data.frequently_bought_together?.map((r: any, i: number) => (
-                <tr key={i} className="border-b border-slate-100">
-                  <td className="py-2.5 font-medium text-slate-900">{r.antecedent_name}</td>
-                  <td className="py-2.5 font-medium text-blue-700">{r.consequent_name}</td>
-                  <td className="py-2.5 tabular-nums">{r.co_occurrences}</td>
-                  <td className="py-2.5 tabular-nums">{(r.confidence * 100).toFixed(1)}%</td>
-                  <td className="py-2.5 font-semibold tabular-nums">{r.lift}x</td>
+                <tr key={i} className="border-b border-slate-100 hover:bg-slate-50">
+                  <td className="px-4 py-2 font-medium text-slate-900">{r.antecedent_name}</td>
+                  <td className="px-4 py-2 font-medium text-blue-700">{r.consequent_name}</td>
+                  <td className="px-4 py-2 text-right tabular-nums">{r.co_occurrences}</td>
+                  <td className="px-4 py-2 text-right tabular-nums">{(r.support * 100).toFixed(2)}%</td>
+                  <td className="px-4 py-2 text-right tabular-nums">{(r.confidence * 100).toFixed(1)}%</td>
+                  <td className="px-4 py-2 text-right font-semibold tabular-nums">{r.lift}x</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </div>
+      </Panel>
     </div>
   );
 };
-
