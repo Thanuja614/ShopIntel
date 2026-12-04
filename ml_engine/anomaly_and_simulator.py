@@ -1,8 +1,7 @@
 """Sales anomaly detection, What-If business simulator, and automated executive insights."""
 
-from typing import Any, Dict, List
+from typing import Any
 
-import numpy as np
 import pandas as pd
 from sklearn.ensemble import IsolationForest
 from sqlalchemy.orm import Session
@@ -21,7 +20,7 @@ from ml_engine.churn_predictor import predict_customer_churn
 from ml_engine.trend_predictor import predict_shopping_trends
 
 
-def detect_sales_anomalies(db: Session, business_id: int) -> Dict[str, Any]:
+def detect_sales_anomalies(db: Session, business_id: int) -> dict[str, Any]:
     """Detect unusual daily revenue spikes or drops using Z-score and IsolationForest."""
     orders = db.query(Order).filter(Order.business_id == business_id).order_by(Order.ordered_at.asc()).all()
     if len(orders) < 10:
@@ -42,7 +41,7 @@ def detect_sales_anomalies(db: Session, business_id: int) -> Dict[str, Any]:
     iso_labels = iso.fit_predict(daily[["revenue", "orders"]])
     daily["is_anomaly"] = (iso_labels == -1) | (daily["z_score"].abs() >= 2.2)
 
-    anomalies: List[Dict[str, Any]] = []
+    anomalies: list[dict[str, Any]] = []
     for _, row in daily[daily["is_anomaly"]].iterrows():
         direction = "Spike" if row["revenue"] >= mean_rev else "Drop"
         anomalies.append(
@@ -71,7 +70,7 @@ def detect_sales_anomalies(db: Session, business_id: int) -> Dict[str, Any]:
 
     return {
         "summary": {
-            "total_days": int(len(daily)),
+            "total_days": len(daily),
             "mean_daily_revenue": round(mean_rev, 2),
             "anomaly_count": len(anomalies),
         },
@@ -87,7 +86,7 @@ def simulate_what_if_scenario(
     discount_pct: float = 0.0,
     marketing_budget_change_pct: float = 0.0,
     price_elasticity: float = -1.35,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Model hypothetical revenue, orders, gross profit, and ROI using historical baselines."""
     dash = get_business_dashboard(db, business_id)
     mkt = get_marketing_analytics(db, business_id)
@@ -109,7 +108,7 @@ def simulate_what_if_scenario(
     marketing_delta_spend = base_spend * (marketing_budget_change_pct / 100.0)
     marketing_lift_rev = marketing_delta_spend * blended_roas * (0.85 if marketing_budget_change_pct > 0 else 1.0)
 
-    proj_orders = max(1, int(round(base_orders * demand_multiplier * (1.0 + max(-0.2, marketing_budget_change_pct / 400.0)))))
+    proj_orders = max(1, round(base_orders * demand_multiplier * (1.0 + max(-0.2, marketing_budget_change_pct / 400.0))))
     proj_revenue = round(max(0.0, base_revenue * effective_price_factor * demand_multiplier + marketing_lift_rev), 2)
 
     # Cost of goods scales with unit volume (demand_multiplier), not price
@@ -149,7 +148,7 @@ def simulate_what_if_scenario(
     }
 
 
-def generate_automated_insights(db: Session, business_id: int) -> List[Dict[str, Any]]:
+def generate_automated_insights(db: Session, business_id: int) -> list[dict[str, Any]]:
     """Synthesize evidence-backed executive insights and actions across sales, customers, inventory, returns, and market position."""
     dash = get_business_dashboard(db, business_id)
     cust = analyze_customers(db, business_id)
@@ -161,7 +160,7 @@ def generate_automated_insights(db: Session, business_id: int) -> List[Dict[str,
     returns = get_returns_and_refund_analytics(db, business_id)
     competitors = get_competitor_intelligence(db, business_id)
 
-    insights: List[Dict[str, Any]] = []
+    insights: list[dict[str, Any]] = []
     kpis = dash["kpis"]
 
     insights.append(

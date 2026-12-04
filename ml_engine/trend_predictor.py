@@ -1,27 +1,26 @@
 """Shopping trend prediction, seasonal index, category popularity, and emerging trend detection."""
 
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import numpy as np
-import pandas as pd
 from sklearn.linear_model import LinearRegression
 from sqlalchemy.orm import Session, joinedload
 
 from backend.core.cache import cache
-from backend.db.models.catalog import Category, Product
+from backend.db.models.catalog import Product
 from backend.db.models.commerce import Order, OrderItem
 
 
-def predict_shopping_trends(db: Session, business_id: int) -> Dict[str, Any]:
+def predict_shopping_trends(db: Session, business_id: int) -> dict[str, Any]:
     """Analyze historical seasonality, emerging products, category momentum, and festival/peak windows."""
     cache_key = f"analytics:{business_id}:trends"
     cached = cache.get(cache_key)
     if cached is not None:
         return cached
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     recent_cutoff = now - timedelta(days=45)
     prior_cutoff = now - timedelta(days=90)
 
@@ -51,7 +50,7 @@ def predict_shopping_trends(db: Session, business_id: int) -> Dict[str, Any]:
     cat_prior_rev: dict[str, float] = defaultdict(float)
 
     for o in orders:
-        dt = o.ordered_at.replace(tzinfo=timezone.utc) if o.ordered_at.tzinfo is None else o.ordered_at
+        dt = o.ordered_at.replace(tzinfo=UTC) if o.ordered_at.tzinfo is None else o.ordered_at
         monthly_totals[dt.month] += float(o.total_amount)
         monthly_counts[dt.month] += 1
         week_idx = max(0, 11 - ((now - dt).days // 7))
@@ -75,7 +74,7 @@ def predict_shopping_trends(db: Session, business_id: int) -> Dict[str, Any]:
 
     avg_monthly_rev = float(np.mean(list(monthly_totals.values()))) if monthly_totals else 1.0
     month_names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-    seasonal_trends: List[Dict[str, Any]] = []
+    seasonal_trends: list[dict[str, Any]] = []
     for m in range(1, 13):
         rev = monthly_totals.get(m, 0.0)
         idx = round(rev / max(avg_monthly_rev, 1.0), 2)
@@ -91,7 +90,7 @@ def predict_shopping_trends(db: Session, business_id: int) -> Dict[str, Any]:
         )
 
     # Emerging product detection via recent-vs-prior lift + linear demand slope
-    emerging_products: List[Dict[str, Any]] = []
+    emerging_products: list[dict[str, Any]] = []
     for pid, meta in prod_meta.items():
         recent_qty = prod_recent.get(pid, 0)
         prior_qty = prod_prior.get(pid, 0)
@@ -100,7 +99,7 @@ def predict_shopping_trends(db: Session, business_id: int) -> Dict[str, Any]:
         series = np.array([prod_weekly[pid].get(w, 0) for w in range(12)], dtype=float)
         x = np.arange(12).reshape(-1, 1)
         slope = float(LinearRegression().fit(x, series).coef_[0])
-        predicted_next_30d_units = max(1, int(round((recent_qty / 45.0) * 30.0 * (1.0 + max(-0.3, min(0.5, slope * 0.1))))))
+        predicted_next_30d_units = max(1, round((recent_qty / 45.0) * 30.0 * (1.0 + max(-0.3, min(0.5, slope * 0.1)))))
 
         trend_score = round(lift_pct * 0.5 + slope * 25.0 + recent_qty * 1.2, 2)
         emerging_products.append(
@@ -120,7 +119,7 @@ def predict_shopping_trends(db: Session, business_id: int) -> Dict[str, Any]:
 
     # Category popularity prediction
     all_cats = set(cat_recent_rev.keys()) | set(cat_prior_rev.keys())
-    category_predictions: List[Dict[str, Any]] = []
+    category_predictions: list[dict[str, Any]] = []
     for cat in all_cats:
         rec = cat_recent_rev.get(cat, 0.0)
         pri = cat_prior_rev.get(cat, 0.0)

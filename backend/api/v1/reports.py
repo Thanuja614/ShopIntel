@@ -1,7 +1,7 @@
 """Business intelligence report generation and download endpoints."""
 
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import FileResponse
@@ -32,7 +32,7 @@ class ReportRequest(BaseModel):
 def list_reports(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """List previously generated reports."""
     rows = (
         db.query(ReportRecord)
@@ -59,7 +59,7 @@ def create_report(
     payload: ReportRequest,
     current_user: User = Depends(require_roles("admin", "business_owner", "analyst")),
     db: Session = Depends(get_db),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Generate a new CSV, XLSX, or PDF report."""
     record = generate_report_file(
         db=db,

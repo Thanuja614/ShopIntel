@@ -1,6 +1,6 @@
 """Machine learning forecasting, trend prediction, churn, recommendations, anomaly, and simulator endpoints."""
 
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
@@ -19,7 +19,10 @@ from ml_engine.churn_predictor import predict_customer_churn
 from ml_engine.purchase_predictor import predict_customer_purchase_and_retention
 from ml_engine.return_predictor import predict_product_return_rates
 from ml_engine.trend_predictor import predict_shopping_trends
-from recommendation_engine.recommender import compute_association_rules, get_recommendations
+from recommendation_engine.recommender import (
+    compute_association_rules,
+    get_recommendations,
+)
 
 router = APIRouter(prefix="/intelligence", tags=["ML & Predictive Intelligence"])
 
@@ -38,7 +41,7 @@ def sales_forecast(
     horizon_days: int = Query(default=30, ge=7, le=90),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Run multi-model sales forecasting (Ridge, RandomForest, GradientBoosting, XGBoost)."""
     return run_sales_forecast(db, current_user.business_id or 1, horizon_days=horizon_days)
 
@@ -47,7 +50,7 @@ def sales_forecast(
 def shopping_trends(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Predict seasonal trends, emerging products, and category popularity."""
     return predict_shopping_trends(db, current_user.business_id or 1)
 
@@ -56,19 +59,19 @@ def shopping_trends(
 def churn_prediction(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Predict customer churn probability and feature importances."""
     return predict_customer_churn(db, current_user.business_id or 1)
 
 
 @router.get("/recommendations")
 def product_recommendations(
-    customer_id: Optional[int] = Query(default=None),
-    product_id: Optional[int] = Query(default=None),
+    customer_id: int | None = Query(default=None),
+    product_id: int | None = Query(default=None),
     limit: int = Query(default=8, ge=1, le=20),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Generate personalized, similar, trending, and frequently-bought-together recommendations."""
     return get_recommendations(
         db,
@@ -83,7 +86,7 @@ def product_recommendations(
 def association_rules(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Return mined product association rules (support, confidence, lift)."""
     return compute_association_rules(db, current_user.business_id or 1)
 
@@ -92,7 +95,7 @@ def association_rules(
 def sales_anomalies(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Detect daily sales revenue spikes and drops."""
     return detect_sales_anomalies(db, current_user.business_id or 1)
 
@@ -102,7 +105,7 @@ def what_if_simulator(
     payload: WhatIfRequest,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Simulate pricing, discount, and marketing budget scenarios."""
     return simulate_what_if_scenario(
         db,
@@ -118,7 +121,7 @@ def what_if_simulator(
 def automated_insights(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Generate automated executive insights from live analytics and ML models."""
     return generate_automated_insights(db, current_user.business_id or 1)
 
@@ -127,7 +130,7 @@ def automated_insights(
 def customer_purchase_and_retention(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Predict repeat purchase probability, loyalty score, retention score, and VIPs."""
     return predict_customer_purchase_and_retention(db, current_user.business_id or 1)
 
@@ -136,7 +139,7 @@ def customer_purchase_and_retention(
 def sku_return_prediction(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Predict expected product return rates using RandomForestRegressor."""
     return predict_product_return_rates(db, current_user.business_id or 1)
 

@@ -3,7 +3,7 @@
 import json
 import threading
 import time
-from typing import Any, Optional
+from typing import Any
 
 from backend.core.config import get_settings
 from backend.core.logging import logger
@@ -25,7 +25,7 @@ class CacheBackend:
                 client.ping()
                 self._redis_client = client
                 logger.info("Connected to Redis cache at %s", settings.redis_url)
-            except Exception as exc:
+            except (ImportError, OSError, redis.exceptions.RedisError) as exc:
                 logger.warning("Redis unavailable (%s); falling back to in-memory TTL cache.", exc)
                 self._redis_client = None
 
@@ -34,7 +34,7 @@ class CacheBackend:
         """Return active cache backend name."""
         return "redis" if self._redis_client is not None else "memory"
 
-    def get(self, key: str) -> Optional[Any]:
+    def get(self, key: str) -> Any | None:
         """Retrieve JSON-deserialized value for a key if present and unexpired."""
         if self._redis_client is not None:
             raw = self._redis_client.get(key)

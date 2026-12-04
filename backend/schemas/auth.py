@@ -1,7 +1,6 @@
 """Authentication, user profile, RBAC, and business account schemas."""
 
 from datetime import datetime
-from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -14,7 +13,7 @@ class RoleResponse(BaseModel):
     id: int
     name: str
     description: str
-    permissions: List[str] = []
+    permissions: list[str] = []
 
 
 class BusinessCreateRequest(BaseModel):
@@ -48,9 +47,9 @@ class RegisterRequest(BaseModel):
     password: str = Field(..., min_length=8, max_length=128)
     full_name: str = Field(..., min_length=2, max_length=150)
     role: str = Field(default="analyst", pattern="^(admin|business_owner|analyst|staff)$")
-    business_name: Optional[str] = Field(default=None, max_length=160)
-    business_id: Optional[int] = None
-    job_title: Optional[str] = Field(default=None, max_length=120)
+    business_name: str | None = Field(default=None, max_length=160)
+    business_id: int | None = None
+    job_title: str | None = Field(default=None, max_length=120)
 
 
 class LoginRequest(BaseModel):
@@ -88,12 +87,12 @@ class UserResponse(BaseModel):
     email: EmailStr
     full_name: str
     role: str
-    business_id: Optional[int] = None
-    business_name: Optional[str] = None
-    job_title: Optional[str] = None
-    phone: Optional[str] = None
+    business_id: int | None = None
+    business_name: str | None = None
+    job_title: str | None = None
+    phone: str | None = None
     is_active: bool
-    last_login_at: Optional[datetime] = None
+    last_login_at: datetime | None = None
     created_at: datetime
 
 
@@ -110,9 +109,9 @@ class TokenResponse(BaseModel):
 class ProfileUpdateRequest(BaseModel):
     """Self-service profile update payload."""
 
-    full_name: Optional[str] = Field(default=None, min_length=2, max_length=150)
-    job_title: Optional[str] = Field(default=None, max_length=120)
-    phone: Optional[str] = Field(default=None, max_length=40)
+    full_name: str | None = Field(default=None, min_length=2, max_length=150)
+    job_title: str | None = Field(default=None, max_length=120)
+    phone: str | None = Field(default=None, max_length=40)
 
 
 class ChangePasswordRequest(BaseModel):
@@ -125,10 +124,10 @@ class ChangePasswordRequest(BaseModel):
 class UserAdminUpdateRequest(BaseModel):
     """Admin user management update payload."""
 
-    role: Optional[str] = Field(default=None, pattern="^(admin|business_owner|analyst|staff)$")
-    is_active: Optional[bool] = None
-    business_id: Optional[int] = None
-    full_name: Optional[str] = Field(default=None, min_length=2, max_length=150)
+    role: str | None = Field(default=None, pattern="^(admin|business_owner|analyst|staff)$")
+    is_active: bool | None = None
+    business_id: int | None = None
+    full_name: str | None = Field(default=None, min_length=2, max_length=150)
 
 
 class SessionResponse(BaseModel):
@@ -138,8 +137,8 @@ class SessionResponse(BaseModel):
 
     id: int
     jti: str
-    ip_address: Optional[str] = None
-    user_agent: Optional[str] = None
+    ip_address: str | None = None
+    user_agent: str | None = None
     expires_at: datetime
     is_revoked: bool
     created_at: datetime
@@ -153,8 +152,8 @@ class LoginActivityResponse(BaseModel):
     id: int
     email_attempted: str
     success: bool
-    failure_reason: Optional[str] = None
-    ip_address: Optional[str] = None
-    user_agent: Optional[str] = None
+    failure_reason: str | None = None
+    ip_address: str | None = None
+    user_agent: str | None = None
     created_at: datetime
 

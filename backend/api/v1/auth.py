@@ -1,6 +1,5 @@
 """Authentication, profile, session, and password-reset endpoints."""
 
-from typing import List
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
@@ -125,20 +124,20 @@ def change_password(
     return MessageResponse(message="Password updated successfully.")
 
 
-@router.get("/sessions", response_model=List[SessionResponse])
+@router.get("/sessions", response_model=list[SessionResponse])
 def get_my_sessions(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> List[SessionResponse]:
+) -> list[SessionResponse]:
     """List recent login sessions for the current user."""
     return [SessionResponse.model_validate(s) for s in list_user_sessions(db, current_user.id)]
 
 
-@router.get("/login-history", response_model=List[LoginActivityResponse])
+@router.get("/login-history", response_model=list[LoginActivityResponse])
 def get_my_login_history(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> List[LoginActivityResponse]:
+) -> list[LoginActivityResponse]:
     """List recent login attempts for the current user."""
     return [LoginActivityResponse.model_validate(item) for item in list_login_history(db, user_id=current_user.id)]
 

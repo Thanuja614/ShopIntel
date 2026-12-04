@@ -1,7 +1,7 @@
 """Competitor intelligence, category price indexing, and market positioning analytics."""
 
 from collections import defaultdict
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import numpy as np
 from sqlalchemy.orm import Session, joinedload
@@ -14,9 +14,9 @@ from backend.db.models.intelligence import CompetitorProduct
 def get_competitor_intelligence(
     db: Session,
     business_id: int,
-    competitor_name: Optional[str] = None,
-    category: Optional[str] = None,
-) -> Dict[str, Any]:
+    competitor_name: str | None = None,
+    category: str | None = None,
+) -> dict[str, Any]:
     """Analyze competitor pricing, market positioning, promo activity, and stockout opportunities."""
     cache_key = f"analytics:{business_id}:competitors:{competitor_name}:{category}"
     cached = cache.get(cache_key)
@@ -58,9 +58,9 @@ def get_competitor_intelligence(
     )
     cat_stats: dict[str, dict[str, list[float]]] = defaultdict(lambda: {"our": [], "comp": []})
 
-    comparisons: List[Dict[str, Any]] = []
-    opportunities: List[Dict[str, Any]] = []
-    price_indices: List[float] = []
+    comparisons: list[dict[str, Any]] = []
+    opportunities: list[dict[str, Any]] = []
+    price_indices: list[float] = []
     cheaper_count = 0
 
     for row in comp_rows:
@@ -189,7 +189,7 @@ def get_competitor_intelligence(
 def create_competitor_listing(
     db: Session,
     business_id: int,
-    payload: Dict[str, Any],
+    payload: dict[str, Any],
 ) -> CompetitorProduct:
     """Create a new tracked competitor product listing."""
     record = CompetitorProduct(

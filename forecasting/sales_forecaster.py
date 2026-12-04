@@ -1,14 +1,18 @@
 """Multi-model sales forecasting engine comparing Ridge, RandomForest, GradientBoosting, and XGBoost."""
 
-from datetime import timedelta
 import json
-from typing import Any, Dict, List, Tuple
+from datetime import timedelta
+from typing import Any
 
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
 from sklearn.linear_model import Ridge
-from sklearn.metrics import mean_absolute_error, mean_absolute_percentage_error, root_mean_squared_error
+from sklearn.metrics import (
+    mean_absolute_error,
+    mean_absolute_percentage_error,
+    root_mean_squared_error,
+)
 from sqlalchemy.orm import Session
 from xgboost import XGBRegressor
 
@@ -42,7 +46,7 @@ def _evaluate_candidates(
     y_train: np.ndarray,
     X_val: pd.DataFrame,
     y_val: np.ndarray,
-) -> Tuple[str, Any, List[Dict[str, Any]], float]:
+) -> tuple[str, Any, list[dict[str, Any]], float]:
     """Train 4 candidate models, evaluate on holdout window, and pick the lowest-RMSE model."""
     candidates: dict[str, Any] = {
         "Ridge Regression": Ridge(alpha=2.0),
@@ -58,7 +62,7 @@ def _evaluate_candidates(
         ),
     }
 
-    comparisons: List[Dict[str, Any]] = []
+    comparisons: list[dict[str, Any]] = []
     best_name = "Ridge Regression"
     best_model = None
     best_rmse = float("inf")
@@ -95,7 +99,7 @@ def run_sales_forecast(
     business_id: int,
     horizon_days: int = 30,
     persist: bool = True,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Train & compare forecasting models on historical daily sales and generate multi-horizon predictions."""
     cache_key = f"analytics:{business_id}:forecast:{horizon_days}"
     cached = cache.get(cache_key)
@@ -205,7 +209,7 @@ def run_sales_forecast(
             "confidence_score": confidence_score,
             "projected_90d_revenue": quarterly_total,
             "projected_growth_pct": projected_growth_pct,
-            "training_days": int(len(daily)),
+            "training_days": len(daily),
         },
         "model_comparison": comparisons,
         "actual_vs_predicted": actual_vs_predicted,

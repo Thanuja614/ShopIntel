@@ -8,11 +8,11 @@ def test_csv_dataset_upload_and_quality_monitoring(
     analyst_headers: dict[str, str],
 ) -> None:
     csv_payload = (
-        "sku,name,unit_price,cost_price,category,stock\n"
-        "IMP-1001,Imported Smart Mug,49.99,18.0,Home & Living,60\n"
-        "IMP-1002,Imported Desk Mat,34.50,11.0,Office & Stationery,45\n"
-        "IMP-1002,Imported Desk Mat,34.50,11.0,Office & Stationery,45\n"
-    ).encode("utf-8")
+        b"sku,name,unit_price,cost_price,category,stock\n"
+        b"IMP-1001,Imported Smart Mug,49.99,18.0,Home & Living,60\n"
+        b"IMP-1002,Imported Desk Mat,34.50,11.0,Office & Stationery,45\n"
+        b"IMP-1002,Imported Desk Mat,34.50,11.0,Office & Stationery,45\n"
+    )
 
     upload = client.post(
         "/api/v1/datasets/upload",

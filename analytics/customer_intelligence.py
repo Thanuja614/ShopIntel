@@ -1,10 +1,9 @@
 """Customer behavior analytics, RFM segmentation, K-Means clustering, retention, and CLV."""
 
 from collections import defaultdict
-from datetime import datetime, timezone
-from typing import Any, Dict, List
+from datetime import UTC, datetime
+from typing import Any
 
-import numpy as np
 import pandas as pd
 from sklearn.cluster import KMeans
 from sklearn.preprocessing import StandardScaler
@@ -37,14 +36,14 @@ def _score_series(series: pd.Series, ascending: bool = True) -> pd.Series:
     return pd.qcut(ranked, q=5, labels=[1, 2, 3, 4, 5]).astype(int)
 
 
-def analyze_customers(db: Session, business_id: int) -> Dict[str, Any]:
+def analyze_customers(db: Session, business_id: int) -> dict[str, Any]:
     """Compute RFM analysis, smart K-Means clustering, CLV, retention, and preference analysis."""
     cache_key = f"analytics:{business_id}:customers"
     cached = cache.get(cache_key)
     if cached is not None:
         return cached
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     customers = db.query(Customer).filter(Customer.business_id == business_id).all()
     orders = (
         db.query(Order)
@@ -71,7 +70,7 @@ def analyze_customers(db: Session, business_id: int) -> Dict[str, Any]:
     for inter in interactions:
         inter_counts[inter.customer_id] += 1
 
-    rows: List[Dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
     for c in customers:
         c_orders = sorted(orders_by_cust.get(c.id, []), key=lambda x: x.ordered_at)
         freq = len(c_orders)
@@ -79,11 +78,11 @@ def analyze_customers(db: Session, business_id: int) -> Dict[str, Any]:
         if c_orders:
             last_dt = c_orders[-1].ordered_at
             if last_dt.tzinfo is None:
-                last_dt = last_dt.replace(tzinfo=timezone.utc)
+                last_dt = last_dt.replace(tzinfo=UTC)
             recency_days = max(0, (now - last_dt).days)
             first_dt = c_orders[0].ordered_at
             if first_dt.tzinfo is None:
-                first_dt = first_dt.replace(tzinfo=timezone.utc)
+                first_dt = first_dt.replace(tzinfo=UTC)
             tenure_days = max(1, (now - first_dt).days)
         else:
             recency_days = 365
@@ -196,7 +195,7 @@ def analyze_customers(db: Session, business_id: int) -> Dict[str, Any]:
 
     result = {
         "summary": {
-            "total_customers": int(len(df)),
+            "total_customers": len(df),
             "repeat_customers": repeat_customers,
             "repeat_purchase_rate_pct": repeat_rate,
             "avg_clv": round(float(df["projected_clv"].mean()), 2),
@@ -211,7 +210,7 @@ def analyze_customers(db: Session, business_id: int) -> Dict[str, Any]:
     return result
 
 
-def get_customer_purchase_history(db: Session, business_id: int, customer_id: int) -> Dict[str, Any]:
+def get_customer_purchase_history(db: Session, business_id: int, customer_id: int) -> dict[str, Any]:
     """Return detailed purchase history and behavior metrics for a single customer."""
     customer = (
         db.query(Customer)

@@ -1,6 +1,6 @@
 """Database engine, session factory, and FastAPI dependency."""
 
-from typing import Generator
+from collections.abc import Generator
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
@@ -30,7 +30,7 @@ if is_sqlite:
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, future=True)
 
 
-def get_db() -> Generator[Session, None, None]:
+def get_db() -> Generator[Session]:
     """Yield a database session per request and guarantee cleanup."""
     db = SessionLocal()
     try:

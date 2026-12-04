@@ -1,7 +1,6 @@
 """Core e-commerce domain schemas (products, customers, orders, inventory, carts, campaigns)."""
 
 from datetime import datetime
-from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -10,8 +9,8 @@ class CategoryCreate(BaseModel):
     """Create product category."""
 
     name: str = Field(..., min_length=2, max_length=120)
-    description: Optional[str] = None
-    parent_id: Optional[int] = None
+    description: str | None = None
+    parent_id: int | None = None
 
 
 class CategoryResponse(BaseModel):
@@ -23,16 +22,16 @@ class CategoryResponse(BaseModel):
     business_id: int
     name: str
     slug: str
-    description: Optional[str] = None
-    parent_id: Optional[int] = None
+    description: str | None = None
+    parent_id: int | None = None
 
 
 class SupplierCreate(BaseModel):
     """Create supplier."""
 
     name: str = Field(..., min_length=2, max_length=160)
-    contact_email: Optional[EmailStr] = None
-    phone: Optional[str] = None
+    contact_email: EmailStr | None = None
+    phone: str | None = None
     lead_time_days: int = Field(default=7, ge=1, le=180)
     reliability_score: float = Field(default=0.95, ge=0.0, le=1.0)
 
@@ -45,8 +44,8 @@ class SupplierResponse(BaseModel):
     id: int
     business_id: int
     name: str
-    contact_email: Optional[str] = None
-    phone: Optional[str] = None
+    contact_email: str | None = None
+    phone: str | None = None
     lead_time_days: int
     reliability_score: float
 
@@ -57,12 +56,12 @@ class ProductCreate(BaseModel):
     sku: str = Field(..., min_length=2, max_length=80)
     name: str = Field(..., min_length=2, max_length=200)
     category_id: int
-    supplier_id: Optional[int] = None
-    description: Optional[str] = None
+    supplier_id: int | None = None
+    description: str | None = None
     unit_price: float = Field(..., gt=0)
     cost_price: float = Field(..., ge=0)
-    brand: Optional[str] = None
-    tags: Optional[str] = None
+    brand: str | None = None
+    tags: str | None = None
     initial_stock: int = Field(default=50, ge=0)
     reorder_point: int = Field(default=15, ge=0)
 
@@ -70,15 +69,15 @@ class ProductCreate(BaseModel):
 class ProductUpdate(BaseModel):
     """Update product fields."""
 
-    name: Optional[str] = Field(default=None, min_length=2, max_length=200)
-    category_id: Optional[int] = None
-    supplier_id: Optional[int] = None
-    description: Optional[str] = None
-    unit_price: Optional[float] = Field(default=None, gt=0)
-    cost_price: Optional[float] = Field(default=None, ge=0)
-    brand: Optional[str] = None
-    tags: Optional[str] = None
-    is_active: Optional[bool] = None
+    name: str | None = Field(default=None, min_length=2, max_length=200)
+    category_id: int | None = None
+    supplier_id: int | None = None
+    description: str | None = None
+    unit_price: float | None = Field(default=None, gt=0)
+    cost_price: float | None = Field(default=None, ge=0)
+    brand: str | None = None
+    tags: str | None = None
+    is_active: bool | None = None
 
 
 class ProductResponse(BaseModel):
@@ -89,15 +88,15 @@ class ProductResponse(BaseModel):
     id: int
     business_id: int
     category_id: int
-    category_name: Optional[str] = None
-    supplier_id: Optional[int] = None
+    category_name: str | None = None
+    supplier_id: int | None = None
     sku: str
     name: str
-    description: Optional[str] = None
+    description: str | None = None
     unit_price: float
     cost_price: float
-    brand: Optional[str] = None
-    tags: Optional[str] = None
+    brand: str | None = None
+    tags: str | None = None
     rating_avg: float
     view_count: int
     is_active: bool
@@ -112,8 +111,8 @@ class InventoryAdjustRequest(BaseModel):
     product_id: int
     change_qty: int
     reason: str = Field(..., min_length=2, max_length=80)
-    reorder_point: Optional[int] = Field(default=None, ge=0)
-    reorder_quantity: Optional[int] = Field(default=None, ge=1)
+    reorder_point: int | None = Field(default=None, ge=0)
+    reorder_quantity: int | None = Field(default=None, ge=1)
 
 
 class CustomerCreate(BaseModel):
@@ -122,7 +121,7 @@ class CustomerCreate(BaseModel):
     external_id: str = Field(..., min_length=2, max_length=80)
     full_name: str = Field(..., min_length=2, max_length=150)
     email: EmailStr
-    city: Optional[str] = None
+    city: str | None = None
     country: str = "US"
     acquisition_channel: str = "organic"
 
@@ -137,13 +136,13 @@ class CustomerResponse(BaseModel):
     external_id: str
     full_name: str
     email: str
-    city: Optional[str] = None
+    city: str | None = None
     country: str
     acquisition_channel: str
-    segment_label: Optional[str] = None
+    segment_label: str | None = None
     lifetime_value: float
     total_orders: int
-    last_order_at: Optional[datetime] = None
+    last_order_at: datetime | None = None
     is_synthetic: bool
 
 
@@ -159,8 +158,8 @@ class OrderCreate(BaseModel):
     """Create order with line items and payment method."""
 
     customer_id: int
-    items: List[OrderItemInput] = Field(..., min_length=1)
-    campaign_id: Optional[int] = None
+    items: list[OrderItemInput] = Field(..., min_length=1)
+    campaign_id: int | None = None
     channel: str = "web"
     payment_method: str = "credit_card"
     shipping_amount: float = Field(default=0.0, ge=0.0)
@@ -174,7 +173,7 @@ class OrderItemResponse(BaseModel):
 
     id: int
     product_id: int
-    product_name: Optional[str] = None
+    product_name: str | None = None
     quantity: int
     unit_price: float
     unit_cost: float
@@ -191,7 +190,7 @@ class OrderResponse(BaseModel):
     id: int
     business_id: int
     customer_id: int
-    customer_name: Optional[str] = None
+    customer_name: str | None = None
     order_number: str
     status: str
     subtotal_amount: float
@@ -202,15 +201,15 @@ class OrderResponse(BaseModel):
     channel: str
     ordered_at: datetime
     is_synthetic: bool
-    items: List[OrderItemResponse] = []
+    items: list[OrderItemResponse] = []
 
 
 class CartEventRequest(BaseModel):
     """Record a cart funnel activity event."""
 
     session_token: str = Field(..., min_length=4, max_length=120)
-    customer_id: Optional[int] = None
-    product_id: Optional[int] = None
+    customer_id: int | None = None
+    product_id: int | None = None
     event_type: str = Field(..., pattern="^(view|add_to_cart|remove|checkout_start|payment_fail|purchase|abandon)$")
     quantity: int = Field(default=1, ge=1)
 

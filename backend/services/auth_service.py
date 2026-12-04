@@ -1,8 +1,7 @@
 """Authentication, RBAC initialization, session tracking, and password reset service."""
 
-from datetime import datetime, timedelta, timezone
 import re
-from typing import List, Optional, Tuple
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
@@ -100,7 +99,7 @@ def slugify(value: str) -> str:
 def ensure_default_roles(db: Session) -> dict[str, Role]:
     """Seed canonical RBAC roles and permissions idempotently."""
     existing_perms = {p.code: p for p in db.query(Permission).all()}
-    for _, (_, perm_codes) in ROLE_PERMISSIONS.items():
+    for (_, perm_codes) in ROLE_PERMISSIONS.values():
         for code in perm_codes:
             if code not in existing_perms:
                 perm = Permission(code=code, description=code.replace(":", " ").title())
@@ -146,8 +145,8 @@ def to_user_response(user: User) -> UserResponse:
 def _issue_session_tokens(
     db: Session,
     user: User,
-    ip_address: Optional[str] = None,
-    user_agent: Optional[str] = None,
+    ip_address: str | None = None,
+    user_agent: str | None = None,
 ) -> TokenResponse:
     """Create JWT access + refresh tokens and persist a tracked UserSession."""
     settings = get_settings()
@@ -171,7 +170,7 @@ def _issue_session_tokens(
         refresh_token_hash=hash_token(refresh_token),
         ip_address=ip_address,
         user_agent=(user_agent or "")[:255],
-        expires_at=datetime.now(timezone.utc) + timedelta(days=settings.refresh_token_expire_days),
+        expires_at=datetime.now(UTC) + timedelta(days=settings.refresh_token_expire_days),
     )
     db.add(session)
     db.commit()
@@ -187,8 +186,8 @@ def _issue_session_tokens(
 def register_user(
     db: Session,
     payload: RegisterRequest,
-    ip_address: Optional[str] = None,
-    user_agent: Optional[str] = None,
+    ip_address: str | None = None,
+    user_agent: str | None = None,
 ) -> TokenResponse:
     """Register a new user account and optionally provision a new Business."""
     roles = ensure_default_roles(db)
@@ -222,7 +221,7 @@ def register_user(
         role_id=role.id,
         business_id=business_id,
         job_title=payload.job_title,
-        last_login_at=datetime.now(timezone.utc),
+        last_login_at=datetime.now(UTC),
     )
     db.add(user)
     db.flush()
@@ -252,8 +251,8 @@ def register_user(
 def authenticate_user(
     db: Session,
     payload: LoginRequest,
-    ip_address: Optional[str] = None,
-    user_agent: Optional[str] = None,
+    ip_address: str | None = None,
+    user_agent: str | None = None,
 ) -> TokenResponse:
     """Authenticate credentials, log attempt, and issue JWT session tokens."""
     normalized_email = payload.email.lower().strip()
@@ -287,7 +286,7 @@ def authenticate_user(
         db.commit()
         raise AuthenticationError("This user account has been deactivated.")
 
-    user.last_login_at = datetime.now(timezone.utc)
+    user.last_login_at = datetime.now(UTC)
     db.add(
         LoginActivity(
             user_id=user.id,
@@ -312,8 +311,8 @@ def authenticate_user(
 def refresh_session_token(
     db: Session,
     refresh_token: str,
-    ip_address: Optional[str] = None,
-    user_agent: Optional[str] = None,
+    ip_address: str | None = None,
+    user_agent: str | None = None,
 ) -> TokenResponse:
     """Rotate refresh token and issue a fresh token pair."""
     try:
@@ -353,7 +352,7 @@ def revoke_session(db: Session, user_id: int, jti: str) -> None:
         db.commit()
 
 
-def create_password_reset_token(db: Session, email: str) -> Tuple[Optional[str], str]:
+def create_password_reset_token(db: Session, email: str) -> tuple[str | None, str]:
     """Generate a single-use password reset token if email exists."""
     settings = get_settings()
     user = db.query(User).filter(User.email == email.lower().strip()).first()
@@ -364,7 +363,7 @@ def create_password_reset_token(db: Session, email: str) -> Tuple[Optional[str],
     reset_entry = PasswordResetToken(
         user_id=user.id,
         token_hash=hash_token(raw_token),
-        expires_at=datetime.now(timezone.utc) + timedelta(minutes=settings.reset_token_expire_minutes),
+        expires_at=datetime.now(UTC) + timedelta(minutes=settings.reset_token_expire_minutes),
     )
     db.add(reset_entry)
     record_audit_log(
@@ -383,13 +382,13 @@ def complete_password_reset(db: Session, payload: ResetPasswordRequest) -> None:
     """Validate reset token, update password, and revoke active sessions."""
     token_digest = hash_token(payload.token)
     entry = db.query(PasswordResetToken).filter(PasswordResetToken.token_hash == token_digest).first()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     if not entry or entry.used_at is not None:
         raise ValidationFailureError("Invalid or already-used password reset token.")
 
     expires_at = entry.expires_at
     if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
+        expires_at = expires_at.replace(tzinfo=UTC)
     if expires_at < now:
         raise ValidationFailureError("Password reset token has expired.")
 
@@ -493,7 +492,7 @@ def create_business_account(db: Session, payload: BusinessCreateRequest, actor: 
     return biz
 
 
-def list_user_sessions(db: Session, user_id: int) -> List[UserSession]:
+def list_user_sessions(db: Session, user_id: int) -> list[UserSession]:
     """Return recent sessions for a user."""
     return (
         db.query(UserSession)
@@ -504,7 +503,7 @@ def list_user_sessions(db: Session, user_id: int) -> List[UserSession]:
     )
 
 
-def list_login_history(db: Session, user_id: Optional[int] = None, limit: int = 50) -> List[LoginActivity]:
+def list_login_history(db: Session, user_id: int | None = None, limit: int = 50) -> list[LoginActivity]:
     """Return login activity logs filtered optionally by user."""
     query = db.query(LoginActivity)
     if user_id is not None:

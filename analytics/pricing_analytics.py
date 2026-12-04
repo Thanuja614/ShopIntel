@@ -1,7 +1,7 @@
 """Smart pricing analytics, discount effectiveness, price sensitivity, and price optimization scenarios."""
 
 from collections import defaultdict
-from typing import Any, Dict, List
+from typing import Any
 
 import numpy as np
 from sqlalchemy.orm import Session, joinedload
@@ -12,7 +12,7 @@ from backend.db.models.commerce import Order, OrderItem
 from backend.db.models.intelligence import CompetitorProduct
 
 
-def get_smart_pricing_analytics(db: Session, business_id: int) -> Dict[str, Any]:
+def get_smart_pricing_analytics(db: Session, business_id: int) -> dict[str, Any]:
     """Evaluate SKU price performance, discount tiers, elasticity, historical changes, and price scenarios."""
     cache_key = f"analytics:{business_id}:pricing"
     cached = cache.get(cache_key)
@@ -98,8 +98,8 @@ def get_smart_pricing_analytics(db: Session, business_id: int) -> Dict[str, Any]
         )
 
     # Empirical price-sensitivity analysis across SKUs
-    sku_pricing: List[Dict[str, Any]] = []
-    margins: List[float] = []
+    sku_pricing: list[dict[str, Any]] = []
+    margins: list[float] = []
     for p in products:
         ps = prod_sales[p.id]
         total_units = ps["full_units"] + ps["disc_units"]

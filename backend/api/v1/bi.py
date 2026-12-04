@@ -1,8 +1,8 @@
 """Business Intelligence Workspace: multi-KPI comparisons and saved analytics views."""
 
-from datetime import datetime
 import json
-from typing import Any, Dict, List, Optional
+from datetime import datetime
+from typing import Any
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
@@ -34,21 +34,21 @@ class SavedViewCreate(BaseModel):
 
     name: str = Field(..., min_length=2, max_length=160)
     module_key: str = Field(default="bi_workspace", max_length=80)
-    description: Optional[str] = Field(default=None, max_length=300)
-    filters: Dict[str, Any] = Field(default_factory=dict)
-    kpis: List[str] = Field(default_factory=list)
+    description: str | None = Field(default=None, max_length=300)
+    filters: dict[str, Any] = Field(default_factory=dict)
+    kpis: list[str] = Field(default_factory=list)
 
 
 @router.get("/kpi-comparison")
 def kpi_comparison(
     days: int = Query(default=30, ge=7, le=365),
-    category: Optional[str] = Query(default=None),
-    segment: Optional[str] = Query(default=None),
-    start_date: Optional[datetime] = Query(default=None),
-    end_date: Optional[datetime] = Query(default=None),
+    category: str | None = Query(default=None),
+    segment: str | None = Query(default=None),
+    start_date: datetime | None = Query(default=None),
+    end_date: datetime | None = Query(default=None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Compute a unified multi-KPI executive comparison matrix across all ShopIntel domains."""
     biz_id = current_user.business_id or 1
     dash = get_business_dashboard(
@@ -96,7 +96,7 @@ def kpi_comparison(
 def list_saved_views(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """List saved BI workspace views."""
     rows = (
         db.query(SavedAnalyticsView)
@@ -123,7 +123,7 @@ def create_saved_view(
     payload: SavedViewCreate,
     current_user: User = Depends(require_roles("admin", "business_owner", "analyst")),
     db: Session = Depends(get_db),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Save a custom BI workspace view."""
     view = SavedAnalyticsView(
         business_id=current_user.business_id or 1,

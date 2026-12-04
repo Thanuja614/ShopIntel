@@ -1,28 +1,35 @@
 """Core business, product, cart funnel, inventory, and marketing analytics."""
 
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import numpy as np
 import pandas as pd
 from sqlalchemy.orm import Session, joinedload
 
 from backend.core.cache import cache
-from backend.db.models.catalog import Category, Inventory, Product
-from backend.db.models.commerce import CartActivity, Customer, Order, OrderItem, PaymentTransaction, ShoppingCart
+from backend.db.models.catalog import Category, Product
+from backend.db.models.commerce import (
+    CartActivity,
+    Customer,
+    Order,
+    OrderItem,
+    PaymentTransaction,
+    ShoppingCart,
+)
 from backend.db.models.intelligence import MarketingCampaign
 
 
 def _ensure_utc(dt: datetime) -> datetime:
-    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
 
 
 def _load_orders_df(
     db: Session,
     business_id: int,
-    start_date: Optional[datetime] = None,
-    end_date: Optional[datetime] = None,
+    start_date: datetime | None = None,
+    end_date: datetime | None = None,
 ) -> pd.DataFrame:
     """Load orders into a Pandas DataFrame with optional date bounds."""
     query = db.query(Order).filter(Order.business_id == business_id)
@@ -70,11 +77,11 @@ def _load_orders_df(
 def get_business_dashboard(
     db: Session,
     business_id: int,
-    start_date: Optional[datetime] = None,
-    end_date: Optional[datetime] = None,
-    category: Optional[str] = None,
-    segment: Optional[str] = None,
-) -> Dict[str, Any]:
+    start_date: datetime | None = None,
+    end_date: datetime | None = None,
+    category: str | None = None,
+    segment: str | None = None,
+) -> dict[str, Any]:
     """Compute executive dashboard KPIs, monthly/yearly sales, growth, filters, and recent activity."""
     cache_key = f"analytics:{business_id}:dashboard:{start_date}:{end_date}:{category}:{segment}"
     cached = cache.get(cache_key)
@@ -131,7 +138,7 @@ def get_business_dashboard(
         return empty_res
 
     total_revenue = round(float(df["total_amount"].sum()), 2)
-    total_orders = int(len(df))
+    total_orders = len(df)
     aov = round(total_revenue / max(total_orders, 1), 2)
 
     # Period-over-period growth (second half vs first half of selected window)
@@ -240,9 +247,9 @@ def compare_business_periods(
     db: Session,
     business_id: int,
     days: int = 30,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Compare current N-day period against the preceding N-day period."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     curr_start = now - timedelta(days=days)
     prev_start = now - timedelta(days=days * 2)
 
@@ -264,7 +271,7 @@ def compare_business_periods(
     }
 
 
-def get_product_performance(db: Session, business_id: int) -> Dict[str, Any]:
+def get_product_performance(db: Session, business_id: int) -> dict[str, Any]:
     """Analyze best-selling, least-performing, category performance, conversion, returns, and margin."""
     cache_key = f"analytics:{business_id}:products"
     cached = cache.get(cache_key)
@@ -313,7 +320,7 @@ def get_product_performance(db: Session, business_id: int) -> Dict[str, Any]:
         if item.is_returned:
             row["returned_units"] += item.quantity
 
-    perf_list: List[Dict[str, Any]] = []
+    perf_list: list[dict[str, Any]] = []
     cat_agg: dict[str, dict[str, float]] = defaultdict(lambda: {"revenue": 0.0, "profit": 0.0, "units": 0.0})
 
     for row in stats.values():
@@ -359,7 +366,7 @@ def get_product_performance(db: Session, business_id: int) -> Dict[str, Any]:
     return result
 
 
-def get_cart_and_funnel_analytics(db: Session, business_id: int) -> Dict[str, Any]:
+def get_cart_and_funnel_analytics(db: Session, business_id: int) -> dict[str, Any]:
     """Analyze shopping cart abandonment, checkout conversion, purchase funnel, and payment failures."""
     carts = db.query(ShoppingCart).filter(ShoppingCart.business_id == business_id).all()
     cart_ids = [c.id for c in carts]
@@ -417,9 +424,9 @@ def get_cart_and_funnel_analytics(db: Session, business_id: int) -> Dict[str, An
     }
 
 
-def get_inventory_analytics(db: Session, business_id: int) -> Dict[str, Any]:
+def get_inventory_analytics(db: Session, business_id: int) -> dict[str, Any]:
     """Compute stock monitoring, low-stock alerts, overstock, turnover, and restock recommendations."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     cutoff_30d = now - timedelta(days=30)
 
     products = (
@@ -439,9 +446,9 @@ def get_inventory_analytics(db: Session, business_id: int) -> Dict[str, Any]:
     for item in recent_items:
         units_30d[item.product_id] += item.quantity
 
-    rows: List[Dict[str, Any]] = []
-    low_stock_alerts: List[Dict[str, Any]] = []
-    overstock_items: List[Dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
+    low_stock_alerts: list[dict[str, Any]] = []
+    overstock_items: list[dict[str, Any]] = []
     total_inventory_value = 0.0
 
     for p in products:
@@ -500,12 +507,12 @@ def get_inventory_analytics(db: Session, business_id: int) -> Dict[str, Any]:
     }
 
 
-def get_marketing_analytics(db: Session, business_id: int) -> Dict[str, Any]:
+def get_marketing_analytics(db: Session, business_id: int) -> dict[str, Any]:
     """Compute campaign ROI, ROAS, CAC, CTR, conversion rates, and discount impact."""
     campaigns = db.query(MarketingCampaign).filter(MarketingCampaign.business_id == business_id).all()
     orders = db.query(Order).filter(Order.business_id == business_id).all()
 
-    campaign_metrics: List[Dict[str, Any]] = []
+    campaign_metrics: list[dict[str, Any]] = []
     total_spend = 0.0
     total_rev = 0.0
     total_conv = 0

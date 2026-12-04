@@ -1,7 +1,6 @@
 """Marketing, analytics, forecasting, recommendation, dataset, reporting, notification, and audit models."""
 
 from datetime import datetime
-from typing import Optional
 
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -86,12 +85,12 @@ class RecommendationRecord(Base):
         nullable=False,
         index=True,
     )
-    customer_id: Mapped[Optional[int]] = mapped_column(
+    customer_id: Mapped[int | None] = mapped_column(
         ForeignKey("customers.id", ondelete="CASCADE"),
         nullable=True,
         index=True,
     )
-    source_product_id: Mapped[Optional[int]] = mapped_column(
+    source_product_id: Mapped[int | None] = mapped_column(
         ForeignKey("products.id", ondelete="CASCADE"),
         nullable=True,
         index=True,
@@ -117,7 +116,7 @@ class UploadedDataset(Base, TimestampMixin):
         nullable=False,
         index=True,
     )
-    uploaded_by_id: Mapped[Optional[int]] = mapped_column(
+    uploaded_by_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
     )
@@ -125,7 +124,7 @@ class UploadedDataset(Base, TimestampMixin):
     source_type: Mapped[str] = mapped_column(String(40), nullable=False)
     target_entity: Mapped[str] = mapped_column(String(60), nullable=False)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
-    file_path: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    file_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
     row_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     valid_row_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     duplicate_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
@@ -133,8 +132,8 @@ class UploadedDataset(Base, TimestampMixin):
     quality_score: Mapped[float] = mapped_column(Float, default=100.0, nullable=False)
     status: Mapped[str] = mapped_column(String(40), default="processed", nullable=False)
     is_synthetic: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    column_mapping_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    quality_report_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    column_mapping_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    quality_report_json: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class ReportRecord(Base):
@@ -148,7 +147,7 @@ class ReportRecord(Base):
         nullable=False,
         index=True,
     )
-    created_by_id: Mapped[Optional[int]] = mapped_column(
+    created_by_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
     )
@@ -156,7 +155,7 @@ class ReportRecord(Base):
     report_type: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
     export_format: Mapped[str] = mapped_column(String(20), nullable=False)
     file_path: Mapped[str] = mapped_column(String(500), nullable=False)
-    parameters_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    parameters_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
@@ -171,7 +170,7 @@ class Notification(Base):
         nullable=False,
         index=True,
     )
-    user_id: Mapped[Optional[int]] = mapped_column(
+    user_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=True,
         index=True,
@@ -190,21 +189,21 @@ class AuditLog(Base):
     __tablename__ = "audit_logs"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    business_id: Mapped[Optional[int]] = mapped_column(
+    business_id: Mapped[int | None] = mapped_column(
         ForeignKey("businesses.id", ondelete="SET NULL"),
         nullable=True,
         index=True,
     )
-    user_id: Mapped[Optional[int]] = mapped_column(
+    user_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
         index=True,
     )
     action: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
     resource_type: Mapped[str] = mapped_column(String(80), nullable=False)
-    resource_id: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
-    details_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    ip_address: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    resource_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    details_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ip_address: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
 
 
@@ -219,7 +218,7 @@ class CompetitorProduct(Base, TimestampMixin):
         nullable=False,
         index=True,
     )
-    product_id: Mapped[Optional[int]] = mapped_column(
+    product_id: Mapped[int | None] = mapped_column(
         ForeignKey("products.id", ondelete="SET NULL"),
         nullable=True,
         index=True,
@@ -229,7 +228,7 @@ class CompetitorProduct(Base, TimestampMixin):
     product_name: Mapped[str] = mapped_column(String(200), nullable=False)
     category_name: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
     competitor_price: Mapped[float] = mapped_column(Float, nullable=False)
-    promo_price: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    promo_price: Mapped[float | None] = mapped_column(Float, nullable=True)
     rating_avg: Mapped[float] = mapped_column(Float, default=4.1, nullable=False)
     review_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     market_tier: Mapped[str] = mapped_column(String(40), default="mid_market", nullable=False)
@@ -250,13 +249,13 @@ class SavedAnalyticsView(Base, TimestampMixin):
         nullable=False,
         index=True,
     )
-    user_id: Mapped[Optional[int]] = mapped_column(
+    user_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
     )
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     module_key: Mapped[str] = mapped_column(String(80), default="bi_workspace", nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    description: Mapped[str | None] = mapped_column(String(300), nullable=True)
     filters_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
     kpis_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
     is_shared: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
@@ -273,17 +272,17 @@ class DataProcessingLog(Base):
         nullable=False,
         index=True,
     )
-    user_id: Mapped[Optional[int]] = mapped_column(
+    user_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
     )
-    dataset_id: Mapped[Optional[int]] = mapped_column(
+    dataset_id: Mapped[int | None] = mapped_column(
         ForeignKey("uploaded_datasets.id", ondelete="SET NULL"),
         nullable=True,
     )
     action: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     status: Mapped[str] = mapped_column(String(40), default="completed", nullable=False)
     records_processed: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    details_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    details_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
 

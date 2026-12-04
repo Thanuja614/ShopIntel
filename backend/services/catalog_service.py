@@ -1,7 +1,6 @@
 """Catalog, category, supplier, product, and inventory services."""
 
-from datetime import datetime, timezone
-from typing import List, Optional
+from datetime import UTC, datetime
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
@@ -52,7 +51,7 @@ def create_category(db: Session, business_id: int, payload: CategoryCreate) -> C
     return category
 
 
-def list_categories(db: Session, business_id: int) -> List[Category]:
+def list_categories(db: Session, business_id: int) -> list[Category]:
     """Return all categories for a business."""
     return (
         db.query(Category)
@@ -78,7 +77,7 @@ def create_supplier(db: Session, business_id: int, payload: SupplierCreate) -> S
     return supplier
 
 
-def list_suppliers(db: Session, business_id: int) -> List[Supplier]:
+def list_suppliers(db: Session, business_id: int) -> list[Supplier]:
     """Return all suppliers for a business."""
     return (
         db.query(Supplier)
@@ -116,7 +115,7 @@ def create_product(
     db: Session,
     business_id: int,
     payload: ProductCreate,
-    actor_user_id: Optional[int] = None,
+    actor_user_id: int | None = None,
 ) -> Product:
     """Create a product SKU and initialize its inventory record."""
     existing = (
@@ -156,7 +155,7 @@ def create_product(
         quantity_on_hand=payload.initial_stock,
         reorder_point=payload.reorder_point,
         reorder_quantity=max(payload.reorder_point * 2, 25),
-        last_restocked_at=datetime.now(timezone.utc),
+        last_restocked_at=datetime.now(UTC),
     )
     db.add(inv)
     db.flush()
@@ -189,12 +188,12 @@ def create_product(
 def list_products(
     db: Session,
     business_id: int,
-    search: Optional[str] = None,
-    category_id: Optional[int] = None,
+    search: str | None = None,
+    category_id: int | None = None,
     low_stock_only: bool = False,
     page: int = 1,
     page_size: int = 50,
-) -> tuple[List[Product], int]:
+) -> tuple[list[Product], int]:
     """Search and paginate products with inventory."""
     query = (
         db.query(Product)
@@ -266,7 +265,7 @@ def adjust_inventory(
     db: Session,
     business_id: int,
     payload: InventoryAdjustRequest,
-    actor_user_id: Optional[int] = None,
+    actor_user_id: int | None = None,
 ) -> Inventory:
     """Apply an inventory quantity adjustment and trigger low-stock alert if needed."""
     inv = (
@@ -283,7 +282,7 @@ def adjust_inventory(
 
     inv.quantity_on_hand = new_qty
     if payload.change_qty > 0:
-        inv.last_restocked_at = datetime.now(timezone.utc)
+        inv.last_restocked_at = datetime.now(UTC)
     if payload.reorder_point is not None:
         inv.reorder_point = payload.reorder_point
     if payload.reorder_quantity is not None:

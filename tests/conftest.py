@@ -2,8 +2,8 @@
 
 import asyncio
 import os
-from pathlib import Path
 import tempfile
+from pathlib import Path
 from typing import Any
 
 _TMP_DIR = Path(tempfile.mkdtemp(prefix="shopintel_test_"))

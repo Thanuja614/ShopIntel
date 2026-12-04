@@ -1,6 +1,5 @@
 """Customers, orders, shopping cart events, and marketing campaign API endpoints."""
 
-from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -34,8 +33,8 @@ router = APIRouter(prefix="/commerce", tags=["Customers, Orders & Campaigns"])
 
 @router.get("/customers", response_model=PaginatedResponse[CustomerResponse])
 def get_customers(
-    search: Optional[str] = Query(default=None),
-    segment: Optional[str] = Query(default=None),
+    search: str | None = Query(default=None),
+    segment: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=200),
     current_user: User = Depends(get_current_user),
@@ -71,7 +70,7 @@ def add_customer(
 
 @router.get("/orders", response_model=PaginatedResponse[OrderResponse])
 def get_orders(
-    status: Optional[str] = Query(default=None),
+    status: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=200),
     current_user: User = Depends(get_current_user),
@@ -123,11 +122,11 @@ def track_cart_event(
     )
 
 
-@router.get("/campaigns", response_model=List[CampaignResponse])
+@router.get("/campaigns", response_model=list[CampaignResponse])
 def get_campaigns(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> List[CampaignResponse]:
+) -> list[CampaignResponse]:
     """List marketing campaigns."""
     rows = list_campaigns(db, current_user.business_id or 1)
     return [CampaignResponse.model_validate(r) for r in rows]

@@ -1,12 +1,24 @@
 """Customer, order, payment, cart, and customer interaction SQLAlchemy models."""
 
 from datetime import datetime
-from typing import List, Optional
+from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.db.base import Base, TimestampMixin, utcnow
+
+if TYPE_CHECKING:
+    from backend.db.models.catalog import Product
 
 
 class Customer(Base, TimestampMixin):
@@ -24,17 +36,17 @@ class Customer(Base, TimestampMixin):
     external_id: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
     full_name: Mapped[str] = mapped_column(String(150), nullable=False, index=True)
     email: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
-    city: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    city: Mapped[str | None] = mapped_column(String(100), nullable=True)
     country: Mapped[str] = mapped_column(String(80), default="US", nullable=False)
     acquisition_channel: Mapped[str] = mapped_column(String(80), default="organic", nullable=False, index=True)
-    segment_label: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
+    segment_label: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     lifetime_value: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     total_orders: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    last_order_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_order_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     is_synthetic: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
-    orders: Mapped[List["Order"]] = relationship(back_populates="customer")
-    interactions: Mapped[List["CustomerInteraction"]] = relationship(
+    orders: Mapped[list["Order"]] = relationship(back_populates="customer")
+    interactions: Mapped[list["CustomerInteraction"]] = relationship(
         back_populates="customer",
         cascade="all, delete-orphan",
     )
@@ -57,7 +69,7 @@ class Order(Base, TimestampMixin):
         nullable=False,
         index=True,
     )
-    campaign_id: Mapped[Optional[int]] = mapped_column(
+    campaign_id: Mapped[int | None] = mapped_column(
         ForeignKey("marketing_campaigns.id", ondelete="SET NULL"),
         nullable=True,
         index=True,
@@ -74,11 +86,11 @@ class Order(Base, TimestampMixin):
     is_synthetic: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     customer: Mapped["Customer"] = relationship(back_populates="orders")
-    items: Mapped[List["OrderItem"]] = relationship(
+    items: Mapped[list["OrderItem"]] = relationship(
         back_populates="order",
         cascade="all, delete-orphan",
     )
-    payments: Mapped[List["PaymentTransaction"]] = relationship(
+    payments: Mapped[list["PaymentTransaction"]] = relationship(
         back_populates="order",
         cascade="all, delete-orphan",
     )
@@ -106,7 +118,7 @@ class OrderItem(Base):
     discount_amount: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     line_total: Mapped[float] = mapped_column(Float, nullable=False)
     is_returned: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    return_reason: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    return_reason: Mapped[str | None] = mapped_column(String(120), nullable=True)
 
     order: Mapped["Order"] = relationship(back_populates="items")
     product: Mapped["Product"] = relationship()
@@ -128,7 +140,7 @@ class PaymentTransaction(Base):
     status: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
     amount: Mapped[float] = mapped_column(Float, nullable=False)
     currency: Mapped[str] = mapped_column(String(10), default="USD", nullable=False)
-    failure_code: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    failure_code: Mapped[str | None] = mapped_column(String(80), nullable=True)
     processed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     order: Mapped["Order"] = relationship(back_populates="payments")
@@ -145,7 +157,7 @@ class ShoppingCart(Base, TimestampMixin):
         nullable=False,
         index=True,
     )
-    customer_id: Mapped[Optional[int]] = mapped_column(
+    customer_id: Mapped[int | None] = mapped_column(
         ForeignKey("customers.id", ondelete="SET NULL"),
         nullable=True,
         index=True,
@@ -154,10 +166,10 @@ class ShoppingCart(Base, TimestampMixin):
     status: Mapped[str] = mapped_column(String(40), default="active", nullable=False, index=True)
     estimated_value: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     item_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    abandoned_stage: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    abandoned_stage: Mapped[str | None] = mapped_column(String(60), nullable=True)
     is_synthetic: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
-    activities: Mapped[List["CartActivity"]] = relationship(
+    activities: Mapped[list["CartActivity"]] = relationship(
         back_populates="cart",
         cascade="all, delete-orphan",
     )
@@ -174,7 +186,7 @@ class CartActivity(Base):
         nullable=False,
         index=True,
     )
-    product_id: Mapped[Optional[int]] = mapped_column(
+    product_id: Mapped[int | None] = mapped_column(
         ForeignKey("products.id", ondelete="SET NULL"),
         nullable=True,
         index=True,
@@ -203,13 +215,13 @@ class CustomerInteraction(Base):
         nullable=False,
         index=True,
     )
-    product_id: Mapped[Optional[int]] = mapped_column(
+    product_id: Mapped[int | None] = mapped_column(
         ForeignKey("products.id", ondelete="SET NULL"),
         nullable=True,
         index=True,
     )
     interaction_type: Mapped[str] = mapped_column(String(60), nullable=False, index=True)
-    metadata_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    metadata_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
 
     customer: Mapped["Customer"] = relationship(back_populates="interactions")

@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 from itertools import combinations
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import numpy as np
 from sklearn.metrics.pairwise import cosine_similarity
@@ -12,7 +12,7 @@ from backend.db.models.catalog import Product
 from backend.db.models.commerce import Order, OrderItem
 
 
-def compute_association_rules(db: Session, business_id: int, min_support: float = 0.01) -> List[Dict[str, Any]]:
+def compute_association_rules(db: Session, business_id: int, min_support: float = 0.01) -> list[dict[str, Any]]:
     """Mine frequently purchased together product pairs with support, confidence, and lift."""
     orders = (
         db.query(Order)
@@ -38,7 +38,7 @@ def compute_association_rules(db: Session, business_id: int, min_support: float 
         for a, b in combinations(unique_pids, 2):
             pair_counts[(a, b)] += 1
 
-    rules: List[Dict[str, Any]] = []
+    rules: list[dict[str, Any]] = []
     for (a, b), co_count in pair_counts.items():
         support = co_count / total_baskets
         if support < min_support:
@@ -84,10 +84,10 @@ def compute_association_rules(db: Session, business_id: int, min_support: float 
 def get_recommendations(
     db: Session,
     business_id: int,
-    customer_id: Optional[int] = None,
-    product_id: Optional[int] = None,
+    customer_id: int | None = None,
+    product_id: int | None = None,
     limit: int = 8,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Generate personalized, similar-product, trending, and frequently-bought-together recommendations."""
     products = (
         db.query(Product)
@@ -131,7 +131,7 @@ def get_recommendations(
     # Item-item cosine similarity
     item_sim = cosine_similarity(matrix.T) if len(cust_ids) > 0 else np.eye(len(prod_ids))
 
-    def _serialize(p: Product, score: float, reason: str) -> Dict[str, Any]:
+    def _serialize(p: Product, score: float, reason: str) -> dict[str, Any]:
         return {
             "product_id": p.id,
             "sku": p.sku,
@@ -160,7 +160,7 @@ def get_recommendations(
     ]
 
     # 2. Personalized recommendations for customer_id
-    personalized_recs: List[Dict[str, Any]] = []
+    personalized_recs: list[dict[str, Any]] = []
     if customer_id is not None and customer_id in cid_to_idx:
         c_vec = matrix[cid_to_idx[customer_id]]
         scores = item_sim @ c_vec
@@ -187,7 +187,7 @@ def get_recommendations(
     t_idx = pid_to_idx[target_pid]
     target_prod = prod_map[target_pid]
     sim_scores = item_sim[t_idx]
-    similar_list: List[tuple[Product, float]] = []
+    similar_list: list[tuple[Product, float]] = []
     for idx, sim_val in enumerate(sim_scores):
         cand = products[idx]
         if cand.id == target_pid:

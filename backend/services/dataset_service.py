@@ -1,9 +1,9 @@
 """Dataset upload, validation, column mapping, preprocessing, quality monitoring, and versioning."""
 
-from io import BytesIO
 import json
+from io import BytesIO
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import pandas as pd
 from sqlalchemy.orm import Session
@@ -14,7 +14,11 @@ from backend.core.exceptions import ValidationFailureError
 from backend.core.mongo import doc_store
 from backend.db.models.catalog import Category, Inventory, Product
 from backend.db.models.commerce import Customer
-from backend.db.models.intelligence import CompetitorProduct, DataProcessingLog, UploadedDataset
+from backend.db.models.intelligence import (
+    CompetitorProduct,
+    DataProcessingLog,
+    UploadedDataset,
+)
 from backend.services.audit_service import create_notification, record_audit_log
 from backend.services.auth_service import slugify
 
@@ -40,10 +44,10 @@ def _read_dataframe(filename: str, raw_bytes: bytes) -> pd.DataFrame:
     raise ValidationFailureError("Unsupported file format. Upload CSV, XLSX, or JSON.")
 
 
-def inspect_data_quality(df: pd.DataFrame, required_cols: List[str]) -> Dict[str, Any]:
+def inspect_data_quality(df: pd.DataFrame, required_cols: list[str]) -> dict[str, Any]:
     """Compute missing-value, duplicate, type-inconsistency, and quality score metrics."""
-    row_count = int(len(df))
-    col_count = int(len(df.columns))
+    row_count = len(df)
+    col_count = len(df.columns)
     missing_by_col = {str(col): int(df[col].isna().sum()) for col in df.columns}
     missing_cells = int(sum(missing_by_col.values()))
     duplicate_rows = int(df.duplicated().sum()) if row_count > 0 else 0
@@ -55,7 +59,7 @@ def inspect_data_quality(df: pd.DataFrame, required_cols: List[str]) -> Dict[str
     schema_score = 1.0 if not missing_required else max(0.0, 1.0 - len(missing_required) / max(len(required_cols), 1))
     quality_score = round((completeness * 0.4 + uniqueness * 0.3 + schema_score * 0.3) * 100.0, 2)
 
-    issues: List[str] = []
+    issues: list[str] = []
     if missing_required:
         issues.append(f"Missing required columns: {', '.join(missing_required)}")
     if missing_cells > 0:
@@ -79,11 +83,11 @@ def inspect_data_quality(df: pd.DataFrame, required_cols: List[str]) -> Dict[str
 def ingest_dataset_file(
     db: Session,
     business_id: int,
-    user_id: Optional[int],
+    user_id: int | None,
     filename: str,
     raw_bytes: bytes,
     target_entity: str,
-    column_mapping: Optional[Dict[str, str]] = None,
+    column_mapping: dict[str, str] | None = None,
     missing_strategy: str = "drop_required",
     is_synthetic: bool = False,
 ) -> UploadedDataset:
@@ -326,7 +330,7 @@ def ingest_dataset_file(
     return record
 
 
-def evaluate_business_data_quality(db: Session, business_id: int) -> Dict[str, Any]:
+def evaluate_business_data_quality(db: Session, business_id: int) -> dict[str, Any]:
     """Audit live database records for anomalies, missing metadata, or inconsistencies."""
     products = db.query(Product).filter(Product.business_id == business_id).all()
     customers = db.query(Customer).filter(Customer.business_id == business_id).all()

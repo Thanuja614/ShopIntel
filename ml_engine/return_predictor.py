@@ -1,7 +1,7 @@
 """Machine learning return rate prediction model per SKU."""
 
 from collections import defaultdict
-from typing import Any, Dict, List
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -15,7 +15,7 @@ from backend.db.models.catalog import Product
 from backend.db.models.commerce import Order, OrderItem
 
 
-def predict_product_return_rates(db: Session, business_id: int) -> Dict[str, Any]:
+def predict_product_return_rates(db: Session, business_id: int) -> dict[str, Any]:
     """Train RandomForestRegressor on SKU price/margin/discount/rating features to predict return risk."""
     cache_key = f"analytics:{business_id}:return_ml"
     cached = cache.get(cache_key)
@@ -46,7 +46,7 @@ def predict_product_return_rates(db: Session, business_id: int) -> Dict[str, Any
         if it.is_returned:
             s["returned"] += it.quantity
 
-    rows: List[Dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
     for p in products:
         st = stats[p.id]
         units = st["units"]

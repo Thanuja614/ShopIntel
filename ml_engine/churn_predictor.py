@@ -1,8 +1,8 @@
 """Customer churn prediction model using RandomForestClassifier and behavioral features."""
 
 from collections import defaultdict
-from datetime import datetime, timezone
-from typing import Any, Dict, List
+from datetime import UTC, datetime
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -15,14 +15,14 @@ from backend.core.cache import cache
 from backend.db.models.commerce import Customer, CustomerInteraction, Order
 
 
-def predict_customer_churn(db: Session, business_id: int) -> Dict[str, Any]:
+def predict_customer_churn(db: Session, business_id: int) -> dict[str, Any]:
     """Train churn classifier on customer RFM + engagement features and score churn risk."""
     cache_key = f"analytics:{business_id}:churn"
     cached = cache.get(cache_key)
     if cached is not None:
         return cached
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     customers = db.query(Customer).filter(Customer.business_id == business_id).all()
     orders = db.query(Order).filter(Order.business_id == business_id).all()
     interactions = db.query(CustomerInteraction).filter(CustomerInteraction.business_id == business_id).all()
@@ -38,7 +38,7 @@ def predict_customer_churn(db: Session, business_id: int) -> Dict[str, Any]:
     for it in interactions:
         inter_by_c[it.customer_id].append(it)
 
-    records: List[Dict[str, Any]] = []
+    records: list[dict[str, Any]] = []
     for c in customers:
         c_orders = sorted(orders_by_c.get(c.id, []), key=lambda x: x.ordered_at)
         c_inter = inter_by_c.get(c.id, [])
@@ -48,14 +48,14 @@ def predict_customer_churn(db: Session, business_id: int) -> Dict[str, Any]:
 
         if c_orders:
             last_dt = c_orders[-1].ordered_at
-            last_dt = last_dt.replace(tzinfo=timezone.utc) if last_dt.tzinfo is None else last_dt
+            last_dt = last_dt.replace(tzinfo=UTC) if last_dt.tzinfo is None else last_dt
             recency_days = max(0, (now - last_dt).days)
         else:
             recency_days = 180
 
         if c_inter:
             last_int = max(
-                (i.occurred_at.replace(tzinfo=timezone.utc) if i.occurred_at.tzinfo is None else i.occurred_at)
+                (i.occurred_at.replace(tzinfo=UTC) if i.occurred_at.tzinfo is None else i.occurred_at)
                 for i in c_inter
             )
             days_since_interaction = max(0, (now - last_int).days)

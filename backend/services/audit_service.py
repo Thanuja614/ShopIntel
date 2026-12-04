@@ -1,7 +1,7 @@
 """Audit logging and notification persistence helpers."""
 
 import json
-from typing import Any, Dict, Optional
+from typing import Any
 
 from sqlalchemy.orm import Session
 
@@ -12,11 +12,11 @@ def record_audit_log(
     db: Session,
     action: str,
     resource_type: str,
-    resource_id: Optional[str] = None,
-    user_id: Optional[int] = None,
-    business_id: Optional[int] = None,
-    details: Optional[Dict[str, Any]] = None,
-    ip_address: Optional[str] = None,
+    resource_id: str | None = None,
+    user_id: int | None = None,
+    business_id: int | None = None,
+    details: dict[str, Any] | None = None,
+    ip_address: str | None = None,
 ) -> AuditLog:
     """Write an immutable audit log entry."""
     entry = AuditLog(
@@ -40,7 +40,7 @@ def create_notification(
     title: str,
     message: str,
     severity: str = "info",
-    user_id: Optional[int] = None,
+    user_id: int | None = None,
 ) -> Notification:
     """Create a user or business-wide alert notification."""
     notif = Notification(

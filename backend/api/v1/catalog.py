@@ -1,6 +1,5 @@
 """Catalog, supplier, product, and inventory API endpoints."""
 
-from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -34,11 +33,11 @@ from backend.services.catalog_service import (
 router = APIRouter(prefix="/catalog", tags=["Catalog & Inventory"])
 
 
-@router.get("/categories", response_model=List[CategoryResponse])
+@router.get("/categories", response_model=list[CategoryResponse])
 def get_categories(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> List[CategoryResponse]:
+) -> list[CategoryResponse]:
     """List all product categories for the user's business."""
     rows = list_categories(db, current_user.business_id or 1)
     return [CategoryResponse.model_validate(row) for row in rows]
@@ -55,11 +54,11 @@ def add_category(
     return CategoryResponse.model_validate(cat)
 
 
-@router.get("/suppliers", response_model=List[SupplierResponse])
+@router.get("/suppliers", response_model=list[SupplierResponse])
 def get_suppliers(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> List[SupplierResponse]:
+) -> list[SupplierResponse]:
     """List suppliers."""
     rows = list_suppliers(db, current_user.business_id or 1)
     return [SupplierResponse.model_validate(row) for row in rows]
@@ -78,8 +77,8 @@ def add_supplier(
 
 @router.get("/products", response_model=PaginatedResponse[ProductResponse])
 def get_products(
-    search: Optional[str] = Query(default=None),
-    category_id: Optional[int] = Query(default=None),
+    search: str | None = Query(default=None),
+    category_id: int | None = Query(default=None),
     low_stock_only: bool = Query(default=False),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=200),

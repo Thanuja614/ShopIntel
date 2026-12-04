@@ -1,8 +1,8 @@
 """Customer purchase prediction, loyalty scoring, retention score, and re-engagement engine."""
 
 from collections import defaultdict
-from datetime import datetime, timezone
-from typing import Any, Dict, List
+from datetime import UTC, datetime
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -15,14 +15,14 @@ from backend.core.cache import cache
 from backend.db.models.commerce import Customer, CustomerInteraction, Order, OrderItem
 
 
-def predict_customer_purchase_and_retention(db: Session, business_id: int) -> Dict[str, Any]:
+def predict_customer_purchase_and_retention(db: Session, business_id: int) -> dict[str, Any]:
     """Compute loyalty scores, repeat purchase probabilities (ML), retention scores, and win-back actions."""
     cache_key = f"analytics:{business_id}:purchase_retention"
     cached = cache.get(cache_key)
     if cached is not None:
         return cached
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     customers = db.query(Customer).filter(Customer.business_id == business_id).all()
     orders = (
         db.query(Order)
@@ -43,7 +43,7 @@ def predict_customer_purchase_and_retention(db: Session, business_id: int) -> Di
     for it in interactions:
         inter_by_c[it.customer_id] += 1
 
-    rows: List[Dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
     for c in customers:
         c_orders = sorted(orders_by_c.get(c.id, []), key=lambda x: x.ordered_at)
         freq = len(c_orders)
@@ -52,7 +52,7 @@ def predict_customer_purchase_and_retention(db: Session, business_id: int) -> Di
 
         if c_orders:
             dts = [
-                o.ordered_at.replace(tzinfo=timezone.utc) if o.ordered_at.tzinfo is None else o.ordered_at
+                o.ordered_at.replace(tzinfo=UTC) if o.ordered_at.tzinfo is None else o.ordered_at
                 for o in c_orders
             ]
             recency_days = max(0, (now - dts[-1]).days)
@@ -130,7 +130,7 @@ def predict_customer_purchase_and_retention(db: Session, business_id: int) -> Di
     df["repeat_purchase_probability"] = np.round(repeat_probs, 3)
 
     # Generate actionable re-engagement guidance per customer
-    actions: List[str] = []
+    actions: list[str] = []
     for _, r in df.iterrows():
         if r["recency_days"] > 90 and r["total_spend"] >= 400:
             actions.append(f"VIP Win-Back: Offer 15% credit on {r['preferred_category']}")

@@ -1,10 +1,9 @@
 """Pure-ASGI sliding-window rate limiter middleware for API protection."""
 
-from collections import defaultdict, deque
 import json
 import threading
 import time
-from typing import Deque, Dict
+from collections import defaultdict, deque
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -19,7 +18,7 @@ class RateLimitMiddleware:
         settings = get_settings()
         self.limit = max_requests_per_minute or settings.rate_limit_per_minute
         self._lock = threading.Lock()
-        self._buckets: Dict[str, Deque[float]] = defaultdict(deque)
+        self._buckets: dict[str, deque[float]] = defaultdict(deque)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":

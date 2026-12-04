@@ -1,7 +1,7 @@
 """Dataset upload, import history, versioning, and data quality endpoints."""
 
 import json
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from sqlalchemy.orm import Session
@@ -11,7 +11,10 @@ from backend.db.models.auth import User
 from backend.db.models.intelligence import DataProcessingLog, UploadedDataset
 from backend.db.session import get_db
 from backend.schemas.common import MessageResponse
-from backend.services.dataset_service import evaluate_business_data_quality, ingest_dataset_file
+from backend.services.dataset_service import (
+    evaluate_business_data_quality,
+    ingest_dataset_file,
+)
 from database.seed import seed_synthetic_dataset
 
 router = APIRouter(prefix="/datasets", tags=["Dataset Management & Quality"])
@@ -21,7 +24,7 @@ router = APIRouter(prefix="/datasets", tags=["Dataset Management & Quality"])
 def list_datasets(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """List dataset upload and version history."""
     rows = (
         db.query(UploadedDataset)
@@ -54,12 +57,12 @@ def list_datasets(
 async def upload_dataset(
     file: UploadFile = File(...),
     target_entity: str = Form(...),
-    column_mapping_json: Optional[str] = Form(default=None),
+    column_mapping_json: str | None = Form(default=None),
     missing_strategy: str = Form(default="drop_required"),
     is_synthetic: bool = Form(default=False),
     current_user: User = Depends(require_roles("admin", "business_owner", "analyst")),
     db: Session = Depends(get_db),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Upload and ingest a CSV, Excel, or JSON dataset with validation and quality scoring."""
     raw = await file.read()
     mapping = json.loads(column_mapping_json) if column_mapping_json else None
@@ -90,7 +93,7 @@ async def upload_dataset(
 def get_data_quality(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Run live data quality monitoring across catalog and customer records."""
     return evaluate_business_data_quality(db, current_user.business_id or 1)
 
@@ -99,7 +102,7 @@ def get_data_quality(
 def get_processing_logs(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """List data validation, import, and processing activity logs."""
     rows = (
         db.query(DataProcessingLog)

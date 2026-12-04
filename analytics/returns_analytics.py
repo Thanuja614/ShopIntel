@@ -1,16 +1,16 @@
 """Returns, refund tracking, reason classification, and potential return fraud indicators."""
 
 from collections import defaultdict
-from typing import Any, Dict, List
+from typing import Any
 
 from sqlalchemy.orm import Session, joinedload
 
 from backend.core.cache import cache
 from backend.db.models.catalog import Product
-from backend.db.models.commerce import Customer, Order, OrderItem
+from backend.db.models.commerce import Order, OrderItem
 
 
-def get_returns_and_refund_analytics(db: Session, business_id: int) -> Dict[str, Any]:
+def get_returns_and_refund_analytics(db: Session, business_id: int) -> dict[str, Any]:
     """Analyze product returns, refund volume, reason distribution, and suspicious return patterns."""
     cache_key = f"analytics:{business_id}:returns"
     cached = cache.get(cache_key)
@@ -83,7 +83,7 @@ def get_returns_and_refund_analytics(db: Session, business_id: int) -> Dict[str,
                     cust_stats[c.id]["returned_items"] += item.quantity
                     cust_stats[c.id]["refund_value"] += item.line_total
 
-    sku_rows: List[Dict[str, Any]] = []
+    sku_rows: list[dict[str, Any]] = []
     for row in sku_stats.values():
         rate = round((row["returned_units"] / max(row["units_sold"], 1)) * 100.0, 2)
         sku_rows.append(
@@ -105,7 +105,7 @@ def get_returns_and_refund_analytics(db: Session, business_id: int) -> Dict[str,
         for k, v in sorted(reason_stats.items(), key=lambda x: x[1]["count"], reverse=True)
     ]
 
-    fraud_indicators: List[Dict[str, Any]] = []
+    fraud_indicators: list[dict[str, Any]] = []
     for cs in cust_stats.values():
         if cs["total_items"] < 3 or cs["returned_items"] == 0:
             continue

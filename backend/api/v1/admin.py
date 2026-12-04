@@ -1,9 +1,10 @@
 """Admin management, RBAC, audit logs, notifications, and system health endpoints."""
 
-from typing import Any, Dict, List
+from typing import Any
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 
 from backend.api.deps import get_current_user, require_roles
@@ -39,13 +40,13 @@ router = APIRouter(prefix="/admin", tags=["Administration & Monitoring"])
 def admin_overview(
     current_user: User = Depends(require_roles("admin", "business_owner")),
     db: Session = Depends(get_db),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Return centralized admin overview metrics and system health."""
     business_id = current_user.business_id or 1
     db_ok = True
     try:
         db.execute(text("SELECT 1"))
-    except Exception:
+    except SQLAlchemyError:
         db_ok = False
 
     return {
@@ -71,11 +72,11 @@ def admin_overview(
     }
 
 
-@router.get("/users", response_model=List[UserResponse])
+@router.get("/users", response_model=list[UserResponse])
 def list_users(
     current_user: User = Depends(require_roles("admin", "business_owner")),
     db: Session = Depends(get_db),
-) -> List[UserResponse]:
+) -> list[UserResponse]:
     """List users (admins see all; business owners see their business)."""
     query = db.query(User).options(joinedload(User.role), joinedload(User.business))
     if current_user.role.name != "admin":
@@ -96,11 +97,11 @@ def update_user_by_admin(
     return to_user_response(updated)
 
 
-@router.get("/roles", response_model=List[RoleResponse])
+@router.get("/roles", response_model=list[RoleResponse])
 def list_roles(
     _current_user: User = Depends(require_roles("admin", "business_owner")),
     db: Session = Depends(get_db),
-) -> List[RoleResponse]:
+) -> list[RoleResponse]:
     """List RBAC roles and their assigned permissions."""
     ensure_default_roles(db)
     roles = db.query(Role).options(joinedload(Role.permissions)).all()
@@ -115,11 +116,11 @@ def list_roles(
     ]
 
 
-@router.get("/businesses", response_model=List[BusinessResponse])
+@router.get("/businesses", response_model=list[BusinessResponse])
 def list_businesses(
     current_user: User = Depends(require_roles("admin", "business_owner")),
     db: Session = Depends(get_db),
-) -> List[BusinessResponse]:
+) -> list[BusinessResponse]:
     """List business accounts."""
     query = db.query(Business)
     if current_user.role.name != "admin":
@@ -143,7 +144,7 @@ def get_audit_logs(
     limit: int = Query(default=100, ge=1, le=500),
     current_user: User = Depends(require_roles("admin", "business_owner")),
     db: Session = Depends(get_db),
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Return recent security and operations audit logs."""
     query = db.query(AuditLog)
     if current_user.role.name != "admin":
@@ -165,14 +166,14 @@ def get_audit_logs(
     ]
 
 
-@router.get("/login-activities", response_model=List[LoginActivityResponse])
+@router.get("/login-activities", response_model=list[LoginActivityResponse])
 def get_all_login_activities(
     limit: int = Query(default=100, ge=1, le=300),
     _current_user: User = Depends(require_roles("admin", "business_owner")),
     db: Session = Depends(get_db),
-) -> List[LoginActivityResponse]:
+) -> list[LoginActivityResponse]:
     """Return global authentication activity history."""
-    rows: List[LoginActivity] = list_login_history(db, user_id=None, limit=limit)
+    rows: list[LoginActivity] = list_login_history(db, user_id=None, limit=limit)
     return [LoginActivityResponse.model_validate(r) for r in rows]
 
 
@@ -181,7 +182,7 @@ def list_notifications(
     unread_only: bool = Query(default=False),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """List platform alerts and notifications for the business."""
     query = db.query(Notification).filter(Notification.business_id == (current_user.business_id or 1))
     if unread_only:

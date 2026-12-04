@@ -1,7 +1,6 @@
 """Customer, order, payment, and shopping cart funnel services."""
 
-from datetime import datetime, timezone
-from typing import List, Optional
+from datetime import UTC, datetime
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
@@ -10,7 +9,7 @@ from backend.core.cache import cache
 from backend.core.exceptions import ConflictError, NotFoundError, ValidationFailureError
 from backend.core.mongo import doc_store
 from backend.core.security import generate_secure_token
-from backend.db.models.catalog import Inventory, InventoryMovement, Product
+from backend.db.models.catalog import InventoryMovement, Product
 from backend.db.models.commerce import (
     CartActivity,
     Customer,
@@ -19,6 +18,7 @@ from backend.db.models.commerce import (
     PaymentTransaction,
     ShoppingCart,
 )
+from backend.db.models.intelligence import MarketingCampaign
 from backend.schemas.commerce import (
     CampaignCreate,
     CartEventRequest,
@@ -27,7 +27,6 @@ from backend.schemas.commerce import (
     OrderItemResponse,
     OrderResponse,
 )
-from backend.db.models.intelligence import MarketingCampaign
 from backend.services.audit_service import create_notification, record_audit_log
 
 
@@ -60,11 +59,11 @@ def create_customer(db: Session, business_id: int, payload: CustomerCreate) -> C
 def list_customers(
     db: Session,
     business_id: int,
-    search: Optional[str] = None,
-    segment: Optional[str] = None,
+    search: str | None = None,
+    segment: str | None = None,
     page: int = 1,
     page_size: int = 50,
-) -> tuple[List[Customer], int]:
+) -> tuple[list[Customer], int]:
     """Search and paginate customers."""
     query = db.query(Customer).filter(Customer.business_id == business_id)
     if search:
@@ -127,7 +126,7 @@ def create_order(
     db: Session,
     business_id: int,
     payload: OrderCreate,
-    actor_user_id: Optional[int] = None,
+    actor_user_id: int | None = None,
 ) -> Order:
     """Create an order, deduct inventory, record payment, and update customer LTV."""
     customer = (
@@ -140,7 +139,7 @@ def create_order(
 
     subtotal = 0.0
     total_discount = 0.0
-    order_items: List[OrderItem] = []
+    order_items: list[OrderItem] = []
 
     for line in payload.items:
         product = (
@@ -195,7 +194,7 @@ def create_order(
     taxable = max(subtotal - total_discount, 0.0)
     tax_amount = round(taxable * payload.tax_rate, 2)
     total_amount = round(taxable + tax_amount + payload.shipping_amount, 2)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     order = Order(
         business_id=business_id,
@@ -247,10 +246,10 @@ def create_order(
 def list_orders(
     db: Session,
     business_id: int,
-    status: Optional[str] = None,
+    status: str | None = None,
     page: int = 1,
     page_size: int = 50,
-) -> tuple[List[Order], int]:
+) -> tuple[list[Order], int]:
     """List orders with pagination and optional status filter."""
     query = (
         db.query(Order)
@@ -366,7 +365,7 @@ def create_campaign(db: Session, business_id: int, payload: CampaignCreate) -> M
     return campaign
 
 
-def list_campaigns(db: Session, business_id: int) -> List[MarketingCampaign]:
+def list_campaigns(db: Session, business_id: int) -> list[MarketingCampaign]:
     """List marketing campaigns for a business."""
     return (
         db.query(MarketingCampaign)

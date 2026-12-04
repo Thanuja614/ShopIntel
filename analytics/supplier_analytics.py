@@ -1,7 +1,7 @@
 """Supplier performance, lead time, cost contribution, and delay risk analytics."""
 
 from collections import defaultdict
-from typing import Any, Dict, List
+from typing import Any
 
 import numpy as np
 from sqlalchemy.orm import Session, joinedload
@@ -11,7 +11,7 @@ from backend.db.models.catalog import Product, Supplier
 from backend.db.models.commerce import Order, OrderItem
 
 
-def get_supplier_performance(db: Session, business_id: int) -> Dict[str, Any]:
+def get_supplier_performance(db: Session, business_id: int) -> dict[str, Any]:
     """Evaluate supplier reliability, lead times, COGS spend, and stockout exposure."""
     cache_key = f"analytics:{business_id}:suppliers"
     cached = cache.get(cache_key)
@@ -43,12 +43,12 @@ def get_supplier_performance(db: Session, business_id: int) -> Dict[str, Any]:
         if it.is_returned:
             ret_by_pid[it.product_id] += it.quantity
 
-    prods_by_sup: dict[int, List[Product]] = defaultdict(list)
+    prods_by_sup: dict[int, list[Product]] = defaultdict(list)
     for p in products:
         if p.supplier_id:
             prods_by_sup[p.supplier_id].append(p)
 
-    rows: List[Dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
     for s in suppliers:
         s_prods = prods_by_sup.get(s.id, [])
         tot_units = sum(units_sold[p.id] for p in s_prods)

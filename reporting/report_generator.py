@@ -1,9 +1,9 @@
 """Automated downloadable CSV, Excel, and PDF business intelligence report generator."""
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 import pandas as pd
 from reportlab.lib import colors
@@ -12,7 +12,11 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from sqlalchemy.orm import Session
 
-from analytics.business_analytics import get_business_dashboard, get_inventory_analytics, get_product_performance
+from analytics.business_analytics import (
+    get_business_dashboard,
+    get_inventory_analytics,
+    get_product_performance,
+)
 from analytics.competitor_intelligence import get_competitor_intelligence
 from analytics.customer_intelligence import analyze_customers
 from analytics.pricing_analytics import get_smart_pricing_analytics
@@ -23,7 +27,7 @@ from backend.db.models.intelligence import ReportRecord
 from forecasting.sales_forecaster import run_sales_forecast
 
 
-def _collect_report_dataset(db: Session, business_id: int, report_type: str) -> tuple[str, List[Dict[str, Any]], Dict[str, Any]]:
+def _collect_report_dataset(db: Session, business_id: int, report_type: str) -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
     """Gather structured tabular rows and summary KPIs for a requested report type."""
     if report_type == "customer_behavior":
         data = analyze_customers(db, business_id)
@@ -69,7 +73,7 @@ def generate_report_file(
         fmt = "csv"
 
     title, rows, summary = _collect_report_dataset(db, business_id, report_type)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
     filename = f"shopintel_{report_type}_{stamp}.{fmt}"
     out_path: Path = settings.export_dir / filename
 
@@ -86,7 +90,7 @@ def generate_report_file(
         styles = getSampleStyleSheet()
         elements = [
             Paragraph(f"ShopIntel BI — {title}", styles["Title"]),
-            Paragraph(f"Generated: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}", styles["Normal"]),
+            Paragraph(f"Generated: {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')}", styles["Normal"]),
             Spacer(1, 12),
             Paragraph("Executive Summary Metrics", styles["Heading2"]),
         ]

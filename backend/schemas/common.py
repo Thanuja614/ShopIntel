@@ -1,6 +1,6 @@
 """Common shared Pydantic schemas."""
 
-from typing import Generic, List, Optional, TypeVar
+from typing import TypeVar
 
 from pydantic import BaseModel
 
@@ -11,13 +11,13 @@ class MessageResponse(BaseModel):
     """Standard status message response."""
 
     message: str
-    detail: Optional[str] = None
+    detail: str | None = None
 
 
-class PaginatedResponse(BaseModel, Generic[T]):
+class PaginatedResponse[T](BaseModel):
     """Generic paginated list response."""
 
-    items: List[T]
+    items: list[T]
     total: int
     page: int
     page_size: int

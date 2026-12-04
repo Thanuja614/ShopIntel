@@ -1,7 +1,7 @@
 """Catalog, supplier, product, and inventory SQLAlchemy models."""
 
 from datetime import datetime
-from typing import List, Optional
+from typing import Optional
 
 from sqlalchemy import (
     Boolean,
@@ -32,13 +32,13 @@ class Category(Base, TimestampMixin):
     )
     name: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
     slug: Mapped[str] = mapped_column(String(140), nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    parent_id: Mapped[Optional[int]] = mapped_column(
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    parent_id: Mapped[int | None] = mapped_column(
         ForeignKey("categories.id", ondelete="SET NULL"),
         nullable=True,
     )
 
-    products: Mapped[List["Product"]] = relationship(back_populates="category")
+    products: Mapped[list["Product"]] = relationship(back_populates="category")
 
 
 class Supplier(Base, TimestampMixin):
@@ -53,12 +53,12 @@ class Supplier(Base, TimestampMixin):
         index=True,
     )
     name: Mapped[str] = mapped_column(String(160), nullable=False, index=True)
-    contact_email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    phone: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    contact_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(40), nullable=True)
     lead_time_days: Mapped[int] = mapped_column(Integer, default=7, nullable=False)
     reliability_score: Mapped[float] = mapped_column(Float, default=0.95, nullable=False)
 
-    products: Mapped[List["Product"]] = relationship(back_populates="supplier")
+    products: Mapped[list["Product"]] = relationship(back_populates="supplier")
 
 
 class Product(Base, TimestampMixin):
@@ -78,18 +78,18 @@ class Product(Base, TimestampMixin):
         nullable=False,
         index=True,
     )
-    supplier_id: Mapped[Optional[int]] = mapped_column(
+    supplier_id: Mapped[int | None] = mapped_column(
         ForeignKey("suppliers.id", ondelete="SET NULL"),
         nullable=True,
         index=True,
     )
     sku: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
-    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
     unit_price: Mapped[float] = mapped_column(Float, nullable=False)
     cost_price: Mapped[float] = mapped_column(Float, nullable=False)
-    brand: Mapped[Optional[str]] = mapped_column(String(120), nullable=True, index=True)
-    tags: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    brand: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
+    tags: Mapped[str | None] = mapped_column(String(255), nullable=True)
     rating_avg: Mapped[float] = mapped_column(Float, default=4.2, nullable=False)
     view_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
@@ -127,7 +127,7 @@ class Inventory(Base, TimestampMixin):
     reorder_quantity: Mapped[int] = mapped_column(Integer, default=50, nullable=False)
     max_stock_level: Mapped[int] = mapped_column(Integer, default=300, nullable=False)
     warehouse_location: Mapped[str] = mapped_column(String(80), default="MAIN-WH", nullable=False)
-    last_restocked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_restocked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     product: Mapped["Product"] = relationship(back_populates="inventory")
 
@@ -145,7 +145,7 @@ class InventoryMovement(Base):
     )
     change_qty: Mapped[int] = mapped_column(Integer, nullable=False)
     reason: Mapped[str] = mapped_column(String(80), nullable=False)
-    reference_id: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    reference_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 

@@ -1,8 +1,8 @@
 """Product lifecycle management (PLM) analytics: Introduction, Growth, Maturity, Decline."""
 
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from sqlalchemy.orm import Session, joinedload
 
@@ -11,14 +11,14 @@ from backend.db.models.catalog import Product
 from backend.db.models.commerce import Order, OrderItem
 
 
-def get_product_lifecycle(db: Session, business_id: int) -> Dict[str, Any]:
+def get_product_lifecycle(db: Session, business_id: int) -> dict[str, Any]:
     """Classify SKU lifecycle stages based on recent demand momentum, revenue share, and tenure."""
     cache_key = f"analytics:{business_id}:lifecycle"
     cached = cache.get(cache_key)
     if cached is not None:
         return cached
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     cutoff_45 = now - timedelta(days=45)
     cutoff_90 = now - timedelta(days=90)
 
@@ -42,7 +42,7 @@ def get_product_lifecycle(db: Session, business_id: int) -> Dict[str, Any]:
     first_sale: dict[int, datetime] = {}
 
     for item, ordered_at in items:
-        dt = ordered_at.replace(tzinfo=timezone.utc) if ordered_at.tzinfo is None else ordered_at
+        dt = ordered_at.replace(tzinfo=UTC) if ordered_at.tzinfo is None else ordered_at
         pid = item.product_id
         total_units[pid] += item.quantity
         total_rev[pid] += item.line_total
@@ -60,7 +60,7 @@ def get_product_lifecycle(db: Session, business_id: int) -> Dict[str, Any]:
         "Decline": {"stage": "Decline", "skus": 0, "revenue": 0.0},
     }
 
-    lifecycle_items: List[Dict[str, Any]] = []
+    lifecycle_items: list[dict[str, Any]] = []
     for p in products:
         rec = recent_units[p.id]
         pri = prior_units[p.id]

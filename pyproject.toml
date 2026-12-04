@@ -1,0 +1,17 @@
+[project]
+name = "shopintel"
+version = "2.0.0"
+description = "Enterprise E-Commerce Analytics and Shopping Trend Prediction Platform"
+requires-python = ">=3.12"
+
+[tool.ruff]
+target-version = "py313"
+line-length = 120
+
+[tool.ruff.lint]
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*.py" = ["S101", "E402"]
+"backend/main.py" = ["F401"]
+"database/migrations/env.py" = ["F401"]

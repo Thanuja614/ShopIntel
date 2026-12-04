@@ -10,7 +10,14 @@ from backend.db.models.auth import (
     User,
     UserSession,
 )
-from backend.db.models.catalog import Category, Inventory, InventoryMovement, Product, ProductPriceHistory, Supplier
+from backend.db.models.catalog import (
+    Category,
+    Inventory,
+    InventoryMovement,
+    Product,
+    ProductPriceHistory,
+    Supplier,
+)
 from backend.db.models.commerce import (
     CartActivity,
     Customer,

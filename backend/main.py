@@ -5,14 +5,24 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.api.v1 import admin, analytics, auth, bi, catalog, commerce, datasets, intelligence, reports
+import backend.db.models
+from backend.api.v1 import (
+    admin,
+    analytics,
+    auth,
+    bi,
+    catalog,
+    commerce,
+    datasets,
+    intelligence,
+    reports,
+)
 from backend.core.config import get_settings
 from backend.core.exceptions import register_exception_handlers
 from backend.core.logging import logger
 from backend.core.rate_limit import RateLimitMiddleware
 from backend.db.base import Base
 from backend.db.session import SessionLocal, engine
-import backend.db.models  # noqa: F401
 from database.seed import seed_default_accounts, seed_synthetic_dataset
 
 settings = get_settings()

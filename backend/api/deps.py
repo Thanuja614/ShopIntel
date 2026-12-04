@@ -1,6 +1,6 @@
 """FastAPI authentication and RBAC authorization dependencies."""
 
-from typing import Callable
+from collections.abc import Callable
 
 from fastapi import Depends
 from fastapi.security import OAuth2PasswordBearer

@@ -1,9 +1,9 @@
 """Password hashing, JWT creation/verification, and token helpers."""
 
-from datetime import datetime, timedelta, timezone
 import hashlib
 import secrets
-from typing import Any, Dict, Optional
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import bcrypt
 from jose import JWTError, jwt
@@ -41,15 +41,15 @@ def generate_secure_token(nbytes: int = 32) -> str:
 def create_access_token(
     subject: str,
     role: str,
-    business_id: Optional[int] = None,
-    jti: Optional[str] = None,
-    expires_delta: Optional[timedelta] = None,
+    business_id: int | None = None,
+    jti: str | None = None,
+    expires_delta: timedelta | None = None,
 ) -> str:
     """Create a signed JWT access token."""
     settings = get_settings()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     expire = now + (expires_delta or timedelta(minutes=settings.access_token_expire_minutes))
-    payload: Dict[str, Any] = {
+    payload: dict[str, Any] = {
         "sub": subject,
         "role": role,
         "business_id": business_id,
@@ -64,14 +64,14 @@ def create_access_token(
 def create_refresh_token(
     subject: str,
     role: str,
-    business_id: Optional[int] = None,
-    jti: Optional[str] = None,
+    business_id: int | None = None,
+    jti: str | None = None,
 ) -> str:
     """Create a signed JWT refresh token."""
     settings = get_settings()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     expire = now + timedelta(days=settings.refresh_token_expire_days)
-    payload: Dict[str, Any] = {
+    payload: dict[str, Any] = {
         "sub": subject,
         "role": role,
         "business_id": business_id,
@@ -83,7 +83,7 @@ def create_refresh_token(
     return jwt.encode(payload, settings.secret_key, algorithm=settings.algorithm)
 
 
-def decode_token(token: str) -> Dict[str, Any]:
+def decode_token(token: str) -> dict[str, Any]:
     """Decode and validate a JWT token, raising JWTError on invalid/expired input."""
     settings = get_settings()
     return jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])

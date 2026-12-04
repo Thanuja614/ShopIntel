@@ -1,10 +1,10 @@
 """Database initialization and clearly labeled synthetic e-commerce dataset seeder."""
 
-from datetime import datetime, timedelta, timezone
 import json
 import math
 import random
-from typing import Any, Dict, List
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from sqlalchemy.orm import Session
 
@@ -165,7 +165,7 @@ def seed_default_accounts(db: Session) -> Business:
     return business
 
 
-def seed_synthetic_dataset(db: Session, business_id: int, force: bool = False) -> Dict[str, Any]:
+def seed_synthetic_dataset(db: Session, business_id: int, force: bool = False) -> dict[str, Any]:
     """Generate a realistic 365-day synthetic e-commerce dataset labeled is_synthetic=True."""
     existing_products = db.query(Product).filter(Product.business_id == business_id).count()
     existing_orders = db.query(Order).filter(Order.business_id == business_id).count()
@@ -179,7 +179,7 @@ def seed_synthetic_dataset(db: Session, business_id: int, force: bool = False) -
         }
 
     rng = random.Random(42)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     # 1. Suppliers
     supplier_defs = [
@@ -189,7 +189,7 @@ def seed_synthetic_dataset(db: Session, business_id: int, force: bool = False) -
         ("Metro Apparel & Carry", "wholesale@metrocarry.example", 10, 0.91),
         ("Botanica Labs", "fulfillment@botanicalabs.example", 4, 0.98),
     ]
-    suppliers: List[Supplier] = []
+    suppliers: list[Supplier] = []
     for name, email, lead, rel in supplier_defs:
         sup = Supplier(
             business_id=business_id,
@@ -204,7 +204,7 @@ def seed_synthetic_dataset(db: Session, business_id: int, force: bool = False) -
 
     # 2. Categories, Products, Inventory
     sku_to_product: dict[str, Product] = {}
-    all_products: List[Product] = []
+    all_products: list[Product] = []
     for idx, (cat_name, cat_desc, items) in enumerate(CATEGORY_CATALOG):
         slug = cat_name.lower().replace(" & ", "-").replace(" ", "-")
         category = (
@@ -285,7 +285,7 @@ def seed_synthetic_dataset(db: Session, business_id: int, force: bool = False) -
     cities = [("New York", "US"), ("San Francisco", "US"), ("Austin", "US"), ("Chicago", "US"), ("Toronto", "CA"), ("London", "UK"), ("Seattle", "US")]
     channels = ["organic", "paid_search", "social", "email", "referral"]
 
-    customers: List[Customer] = []
+    customers: list[Customer] = []
     for i in range(1, 141):
         ext_id = f"SYN-CUST-{i:04d}"
         existing_c = (
@@ -323,7 +323,7 @@ def seed_synthetic_dataset(db: Session, business_id: int, force: bool = False) -
         ("Holiday Peak Event", "paid_search", 15000.0, 13800.0, 20.0, 320000, 24500, 890, 104500.0, 28, 0),
         ("Referral Boost Program", "referral", 2500.0, 1950.0, 10.0, 44000, 4200, 215, 22400.0, 90, 0),
     ]
-    campaigns: List[MarketingCampaign] = []
+    campaigns: list[MarketingCampaign] = []
     for cname, chan, budget, spend, disc, imp, clicks, conv, rev, start_ago, end_ago in campaign_specs:
         camp = MarketingCampaign(
             business_id=business_id,
@@ -355,7 +355,7 @@ def seed_synthetic_dataset(db: Session, business_id: int, force: bool = False) -
         growth = 0.85 + 0.45 * ((365 - days_ago) / 365.0)
         weekend = 1.2 if order_day.weekday() >= 4 else 0.95
         anomaly = 2.1 if days_ago in (42, 118) else (0.35 if days_ago == 205 else 1.0)
-        daily_orders = max(1, int(round(1.3 * seasonal * growth * weekend * anomaly + rng.uniform(-0.3, 0.7))))
+        daily_orders = max(1, round(1.3 * seasonal * growth * weekend * anomaly + rng.uniform(-0.3, 0.7)))
 
         for seq in range(daily_orders):
             order_count += 1
@@ -385,7 +385,7 @@ def seed_synthetic_dataset(db: Session, business_id: int, force: bool = False) -
 
             subtotal = 0.0
             disc_total = 0.0
-            line_items: List[OrderItem] = []
+            line_items: list[OrderItem] = []
             for p in selected_products:
                 qty = 1 if rng.random() < 0.78 else rng.randint(2, 3)
                 gross = p.unit_price * qty
@@ -559,7 +559,7 @@ def seed_synthetic_dataset(db: Session, business_id: int, force: bool = False) -
 def seed_extended_modules(db: Session, business_id: int) -> None:
     """Idempotently populate competitor intelligence, price history, BI views, and processing logs."""
     rng = random.Random(108)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     products = db.query(Product).filter(Product.business_id == business_id).all()
     if not products:
         return

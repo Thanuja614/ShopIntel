@@ -1,11 +1,11 @@
 """Document store integration for MongoDB with local JSON-lines fallback."""
 
-from datetime import datetime, timezone
 import json
-from pathlib import Path
 import threading
-from typing import Any, Dict, List
 import uuid
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
 
 from backend.core.config import get_settings
 from backend.core.logging import logger
@@ -24,12 +24,13 @@ class DocumentStore:
         if settings.mongo_enabled:
             try:
                 from pymongo import MongoClient
+                from pymongo.errors import PyMongoError
 
                 client = MongoClient(settings.mongo_url, serverSelectionTimeoutMS=2000)
                 client.admin.command("ping")
                 self._db = client[settings.mongo_db_name]
                 logger.info("Connected to MongoDB database %s", settings.mongo_db_name)
-            except Exception as exc:
+            except (ImportError, OSError, PyMongoError) as exc:
                 logger.warning("MongoDB unavailable (%s); using local JSONL document store.", exc)
                 self._db = None
 
@@ -38,11 +39,11 @@ class DocumentStore:
         """Return active document store backend name."""
         return "mongodb" if self._db is not None else "local_jsonl"
 
-    def insert_one(self, collection: str, document: Dict[str, Any]) -> str:
+    def insert_one(self, collection: str, document: dict[str, Any]) -> str:
         """Insert a document and return its string ID."""
         doc = {
             **document,
-            "created_at": document.get("created_at") or datetime.now(timezone.utc).isoformat(),
+            "created_at": document.get("created_at") or datetime.now(UTC).isoformat(),
         }
         if self._db is not None:
             result = self._db[collection].insert_one(doc)
@@ -51,22 +52,21 @@ class DocumentStore:
         doc_id = str(uuid.uuid4())
         doc["_id"] = doc_id
         path = self._fallback_dir / f"{collection}.jsonl"
-        with self._lock:
-            with path.open("a", encoding="utf-8") as handle:
-                handle.write(json.dumps(doc, default=str) + "\n")
+        with self._lock, path.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(doc, default=str) + "\n")
         return doc_id
 
     def find(
         self,
         collection: str,
-        filters: Dict[str, Any] | None = None,
+        filters: dict[str, Any] | None = None,
         limit: int = 100,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """Query documents matching exact key-value filters."""
         query = filters or {}
         if self._db is not None:
             cursor = self._db[collection].find(query).sort("created_at", -1).limit(limit)
-            rows: List[Dict[str, Any]] = []
+            rows: list[dict[str, Any]] = []
             for item in cursor:
                 item["_id"] = str(item["_id"])
                 rows.append(item)
@@ -76,7 +76,7 @@ class DocumentStore:
         if not path.exists():
             return []
 
-        matched: List[Dict[str, Any]] = []
+        matched: list[dict[str, Any]] = []
         with self._lock:
             lines = path.read_text(encoding="utf-8").splitlines()
         for line in reversed(lines):
