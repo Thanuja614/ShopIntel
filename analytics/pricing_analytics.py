@@ -175,3 +175,4 @@ def get_smart_pricing_analytics(db: Session, business_id: int) -> Dict[str, Any]
     }
     cache.set(cache_key, result, ttl_seconds=120)
     return result
+

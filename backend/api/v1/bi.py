@@ -168,3 +168,4 @@ def delete_saved_view(
     db.delete(view)
     db.commit()
     return MessageResponse(message="Saved view deleted.")
+

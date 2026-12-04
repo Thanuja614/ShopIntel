@@ -213,3 +213,4 @@ def create_competitor_listing(
     cache.clear_prefix(f"analytics:{business_id}:")
     db.refresh(record)
     return record
+

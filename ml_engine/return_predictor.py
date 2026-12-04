@@ -104,3 +104,4 @@ def predict_product_return_rates(db: Session, business_id: int) -> Dict[str, Any
     }
     cache.set(cache_key, result, ttl_seconds=180)
     return result
+

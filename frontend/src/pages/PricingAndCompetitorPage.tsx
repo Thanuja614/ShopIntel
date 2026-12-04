@@ -392,3 +392,4 @@ export const PricingAndCompetitorPage: React.FC = () => {
     </div>
   );
 };
+

@@ -91,3 +91,4 @@ def test_returns_ml_purchase_prediction_and_bi_workspace(
     logs = client.get("/api/v1/datasets/logs", headers=analyst_headers)
     assert logs.status_code == 200
     assert len(logs.json()) >= 1
+

@@ -398,3 +398,4 @@ export const BiWorkspacePage: React.FC = () => {
     </div>
   );
 };
+

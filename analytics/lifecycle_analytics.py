@@ -124,3 +124,4 @@ def get_product_lifecycle(db: Session, business_id: int) -> Dict[str, Any]:
     }
     cache.set(cache_key, result, ttl_seconds=120)
     return result
+

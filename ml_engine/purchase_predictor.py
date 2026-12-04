@@ -163,3 +163,4 @@ def predict_customer_purchase_and_retention(db: Session, business_id: int) -> Di
     }
     cache.set(cache_key, result, ttl_seconds=180)
     return result
+
