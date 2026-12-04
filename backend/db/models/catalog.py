@@ -148,3 +148,31 @@ class InventoryMovement(Base):
     reference_id: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
+
+class ProductPriceHistory(Base):
+    """Historical SKU price changes for price sensitivity and margin tracking."""
+
+    __tablename__ = "product_price_history"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    business_id: Mapped[int] = mapped_column(
+        ForeignKey("businesses.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    product_id: Mapped[int] = mapped_column(
+        ForeignKey("products.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    old_price: Mapped[float] = mapped_column(Float, nullable=False)
+    new_price: Mapped[float] = mapped_column(Float, nullable=False)
+    change_reason: Mapped[str] = mapped_column(String(120), default="manual_update", nullable=False)
+    recorded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utcnow,
+        nullable=False,
+        index=True,
+    )
+    is_synthetic: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+

@@ -13,7 +13,11 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 from sqlalchemy.orm import Session
 
 from analytics.business_analytics import get_business_dashboard, get_inventory_analytics, get_product_performance
+from analytics.competitor_intelligence import get_competitor_intelligence
 from analytics.customer_intelligence import analyze_customers
+from analytics.pricing_analytics import get_smart_pricing_analytics
+from analytics.returns_analytics import get_returns_and_refund_analytics
+from analytics.supplier_analytics import get_supplier_performance
 from backend.core.config import get_settings
 from backend.db.models.intelligence import ReportRecord
 from forecasting.sales_forecaster import run_sales_forecast
@@ -33,6 +37,18 @@ def _collect_report_dataset(db: Session, business_id: int, report_type: str) -> 
     if report_type == "sales_forecast":
         data = run_sales_forecast(db, business_id, horizon_days=30, persist=False)
         return "ML Sales Forecast Report", data["daily_forecast"], data.get("metrics", {})
+    if report_type == "competitor_intelligence":
+        data = get_competitor_intelligence(db, business_id)
+        return "Competitor Intelligence & Price Index Report", data["product_comparisons"][:100], data["summary"]
+    if report_type == "returns_refunds":
+        data = get_returns_and_refund_analytics(db, business_id)
+        return "Returns, Refunds & Risk Report", data["frequently_returned_products"], data["summary"]
+    if report_type == "supplier_performance":
+        data = get_supplier_performance(db, business_id)
+        return "Supplier Performance & Lead Time Report", data["suppliers"], data["summary"]
+    if report_type == "pricing_analytics":
+        data = get_smart_pricing_analytics(db, business_id)
+        return "Smart Pricing & Margin Sensitivity Report", data["sku_pricing"], data["summary"]
 
     # Default: executive revenue summary
     dash = get_business_dashboard(db, business_id)

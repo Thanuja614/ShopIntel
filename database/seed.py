@@ -10,7 +10,14 @@ from sqlalchemy.orm import Session
 
 from backend.core.security import hash_password
 from backend.db.models.auth import Business, User
-from backend.db.models.catalog import Category, Inventory, InventoryMovement, Product, Supplier
+from backend.db.models.catalog import (
+    Category,
+    Inventory,
+    InventoryMovement,
+    Product,
+    ProductPriceHistory,
+    Supplier,
+)
 from backend.db.models.commerce import (
     CartActivity,
     Customer,
@@ -20,7 +27,13 @@ from backend.db.models.commerce import (
     PaymentTransaction,
     ShoppingCart,
 )
-from backend.db.models.intelligence import MarketingCampaign, UploadedDataset
+from backend.db.models.intelligence import (
+    CompetitorProduct,
+    DataProcessingLog,
+    MarketingCampaign,
+    SavedAnalyticsView,
+    UploadedDataset,
+)
 from backend.services.auth_service import ensure_default_roles
 
 CATEGORY_CATALOG: list[tuple[str, str, list[tuple[str, str, float, float, str]]]] = [
@@ -157,6 +170,7 @@ def seed_synthetic_dataset(db: Session, business_id: int, force: bool = False) -
     existing_products = db.query(Product).filter(Product.business_id == business_id).count()
     existing_orders = db.query(Order).filter(Order.business_id == business_id).count()
     if existing_products >= 20 and existing_orders >= 100 and not force:
+        seed_extended_modules(db, business_id)
         return {
             "status": "already_seeded",
             "products": existing_products,
@@ -379,7 +393,20 @@ def seed_synthetic_dataset(db: Session, business_id: int, force: bool = False) -
                 lt = round(gross - disc, 2)
                 subtotal += gross
                 disc_total += disc
-                is_ret = rng.random() < 0.04
+                is_ret = rng.random() < (0.14 if cust.id % 11 == 0 else 0.045)
+                ret_reason = (
+                    rng.choice(
+                        [
+                            "Size/Spec Mismatch",
+                            "Defective / Damaged",
+                            "Not As Described",
+                            "Arrived Late",
+                            "Changed Mind",
+                        ]
+                    )
+                    if is_ret
+                    else None
+                )
                 line_items.append(
                     OrderItem(
                         product_id=p.id,
@@ -389,7 +416,7 @@ def seed_synthetic_dataset(db: Session, business_id: int, force: bool = False) -
                         discount_amount=disc,
                         line_total=lt,
                         is_returned=is_ret,
-                        return_reason="Size/Spec Mismatch" if is_ret else None,
+                        return_reason=ret_reason,
                     )
                 )
 
@@ -517,6 +544,7 @@ def seed_synthetic_dataset(db: Session, business_id: int, force: bool = False) -
         )
     )
     db.commit()
+    seed_extended_modules(db, business_id)
 
     return {
         "status": "seeded",
@@ -526,3 +554,125 @@ def seed_synthetic_dataset(db: Session, business_id: int, force: bool = False) -
         "campaigns": len(campaigns),
         "is_synthetic": True,
     }
+
+
+def seed_extended_modules(db: Session, business_id: int) -> None:
+    """Idempotently populate competitor intelligence, price history, BI views, and processing logs."""
+    rng = random.Random(108)
+    now = datetime.now(timezone.utc)
+    products = db.query(Product).filter(Product.business_id == business_id).all()
+    if not products:
+        return
+
+    if db.query(CompetitorProduct).filter(CompetitorProduct.business_id == business_id).count() == 0:
+        competitors = [
+            ("NovaMart", -0.05, "value"),
+            ("UrbanGoods", 0.04, "mid_market"),
+            ("PeakDirect", 0.11, "premium"),
+        ]
+        cat_lookup = {c.id: c.name for c in db.query(Category).filter(Category.business_id == business_id).all()}
+        for idx, prod in enumerate(products):
+            cat_name = cat_lookup.get(prod.category_id, "General")
+            for comp_name, bias, tier in competitors:
+                delta = bias + rng.uniform(-0.07, 0.08)
+                comp_price = round(max(9.99, prod.unit_price * (1.0 + delta)), 2)
+                has_promo = (idx + len(comp_name)) % 3 == 0
+                promo_price = round(comp_price * rng.uniform(0.84, 0.93), 2) if has_promo else None
+                db.add(
+                    CompetitorProduct(
+                        business_id=business_id,
+                        product_id=prod.id,
+                        competitor_name=comp_name,
+                        competitor_sku=f"{comp_name[:3].upper()}-{prod.sku}",
+                        product_name=f"{prod.name} ({comp_name} Eq.)",
+                        category_name=cat_name,
+                        competitor_price=comp_price,
+                        promo_price=promo_price,
+                        rating_avg=round(min(4.95, max(3.4, prod.rating_avg + rng.uniform(-0.45, 0.3))), 2),
+                        review_count=rng.randint(45, 920),
+                        market_tier=tier,
+                        availability_status="out_of_stock" if rng.random() < 0.08 else "in_stock",
+                        source_name="synthetic_competitor_feed",
+                        tracked_at=now - timedelta(hours=rng.randint(1, 48)),
+                        is_synthetic=True,
+                    )
+                )
+
+    if db.query(ProductPriceHistory).filter(ProductPriceHistory.business_id == business_id).count() == 0:
+        reasons = ["seasonal_adjustment", "margin_optimization", "promotional_reset"]
+        for prod in products:
+            p0 = round(prod.unit_price * rng.uniform(0.92, 1.08), 2)
+            p1 = round(prod.unit_price * rng.uniform(0.95, 1.05), 2)
+            db.add(
+                ProductPriceHistory(
+                    business_id=business_id,
+                    product_id=prod.id,
+                    old_price=p0,
+                    new_price=p1,
+                    change_reason=rng.choice(reasons),
+                    recorded_at=now - timedelta(days=150),
+                    is_synthetic=True,
+                )
+            )
+            db.add(
+                ProductPriceHistory(
+                    business_id=business_id,
+                    product_id=prod.id,
+                    old_price=p1,
+                    new_price=prod.unit_price,
+                    change_reason=rng.choice(reasons),
+                    recorded_at=now - timedelta(days=45),
+                    is_synthetic=True,
+                )
+            )
+
+    if db.query(SavedAnalyticsView).filter(SavedAnalyticsView.business_id == business_id).count() == 0:
+        views = [
+            (
+                "Executive Revenue & Margin Pulse",
+                "bi_workspace",
+                "Tracks top-line revenue, gross margin, AOV, and 30-day growth delta.",
+                {"days": 90, "category": "ALL"},
+                ["total_revenue", "gross_margin_pct", "average_order_value", "revenue_growth_pct"],
+            ),
+            (
+                "Retention & Repeat Buyer Watch",
+                "customer_intelligence",
+                "Monitors repeat buyer ratio, high-churn cohort, and loyalty score distribution.",
+                {"days": 60, "segment": "At Risk"},
+                ["repeat_purchase_rate_pct", "avg_clv", "high_risk_churn_count"],
+            ),
+            (
+                "Pricing & Returns Health Check",
+                "pricing_returns",
+                "Correlates promotional discount depth against return rate and net margin.",
+                {"days": 120, "category": "Electronics"},
+                ["return_rate_pct", "discounted_aov", "competitor_price_index"],
+            ),
+        ]
+        for vname, mkey, vdesc, vfilters, vkpis in views:
+            db.add(
+                SavedAnalyticsView(
+                    business_id=business_id,
+                    name=vname,
+                    module_key=mkey,
+                    description=vdesc,
+                    filters_json=json.dumps(vfilters),
+                    kpis_json=json.dumps(vkpis),
+                    is_shared=True,
+                )
+            )
+
+    if db.query(DataProcessingLog).filter(DataProcessingLog.business_id == business_id).count() == 0:
+        ds = db.query(UploadedDataset).filter(UploadedDataset.business_id == business_id).first()
+        db.add(
+            DataProcessingLog(
+                business_id=business_id,
+                dataset_id=ds.id if ds else None,
+                action="synthetic_benchmark_seeded",
+                status="completed",
+                records_processed=len(products),
+                details_json=json.dumps({"note": "Initial synthetic benchmark validation passed", "quality_score": 100.0}),
+            )
+        )
+    db.commit()

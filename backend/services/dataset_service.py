@@ -14,13 +14,14 @@ from backend.core.exceptions import ValidationFailureError
 from backend.core.mongo import doc_store
 from backend.db.models.catalog import Category, Inventory, Product
 from backend.db.models.commerce import Customer
-from backend.db.models.intelligence import UploadedDataset
+from backend.db.models.intelligence import CompetitorProduct, DataProcessingLog, UploadedDataset
 from backend.services.audit_service import create_notification, record_audit_log
 from backend.services.auth_service import slugify
 
 TARGET_REQUIRED_COLUMNS: dict[str, list[str]] = {
     "products": ["sku", "name", "unit_price"],
     "customers": ["external_id", "full_name", "email"],
+    "competitors": ["competitor_name", "competitor_sku", "product_name", "category_name", "competitor_price"],
 }
 
 
@@ -200,6 +201,40 @@ def ingest_dataset_file(
                 )
                 imported_count += 1
 
+    elif target_entity == "competitors":
+        prod_sku_map = {
+            p.sku.lower(): p.id
+            for p in db.query(Product).filter(Product.business_id == business_id).all()
+        }
+        for _, row in cleaned.iterrows():
+            comp_name = str(row["competitor_name"]).strip()
+            comp_sku = str(row["competitor_sku"]).strip()
+            prod_name = str(row["product_name"]).strip()
+            cat_name = str(row["category_name"]).strip()
+            comp_price = float(row["competitor_price"])
+            if not comp_name or not comp_sku or comp_price <= 0:
+                continue
+            matched_pid = prod_sku_map.get(str(row.get("matched_sku", "")).strip().lower())
+            promo = float(row["promo_price"]) if pd.notna(row.get("promo_price")) else None
+            db.add(
+                CompetitorProduct(
+                    business_id=business_id,
+                    product_id=matched_pid,
+                    competitor_name=comp_name,
+                    competitor_sku=comp_sku,
+                    product_name=prod_name,
+                    category_name=cat_name,
+                    competitor_price=comp_price,
+                    promo_price=promo,
+                    rating_avg=float(row.get("rating_avg", 4.2) or 4.2),
+                    review_count=int(float(row.get("review_count", 25) or 25)),
+                    market_tier=str(row.get("market_tier", "mid_market"))[:40],
+                    source_name=f"upload:{Path(filename).name}",
+                    is_synthetic=is_synthetic,
+                )
+            )
+            imported_count += 1
+
     prev_versions = (
         db.query(UploadedDataset)
         .filter(
@@ -234,6 +269,27 @@ def ingest_dataset_file(
         quality_report_json=json.dumps(quality_report),
     )
     db.add(record)
+    db.flush()
+
+    db.add(
+        DataProcessingLog(
+            business_id=business_id,
+            user_id=user_id,
+            dataset_id=record.id,
+            action="dataset_validated_and_imported",
+            status="completed" if quality_report["quality_score"] >= 70.0 else "warning",
+            records_processed=imported_count,
+            details_json=json.dumps(
+                {
+                    "filename": safe_name,
+                    "target_entity": target_entity,
+                    "version": record.version,
+                    "duplicates_removed": quality_report["duplicate_count"],
+                    "quality_score": quality_report["quality_score"],
+                }
+            ),
+        )
+    )
 
     if quality_report["quality_score"] < 80.0:
         create_notification(

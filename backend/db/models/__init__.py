@@ -10,7 +10,7 @@ from backend.db.models.auth import (
     User,
     UserSession,
 )
-from backend.db.models.catalog import Category, Inventory, InventoryMovement, Product, Supplier
+from backend.db.models.catalog import Category, Inventory, InventoryMovement, Product, ProductPriceHistory, Supplier
 from backend.db.models.commerce import (
     CartActivity,
     Customer,
@@ -23,11 +23,14 @@ from backend.db.models.commerce import (
 from backend.db.models.intelligence import (
     AnalyticsResult,
     AuditLog,
+    CompetitorProduct,
+    DataProcessingLog,
     ForecastingResult,
     MarketingCampaign,
     Notification,
     RecommendationRecord,
     ReportRecord,
+    SavedAnalyticsView,
     UploadedDataset,
 )
 
@@ -37,8 +40,10 @@ __all__ = [
     "Business",
     "CartActivity",
     "Category",
+    "CompetitorProduct",
     "Customer",
     "CustomerInteraction",
+    "DataProcessingLog",
     "ForecastingResult",
     "Inventory",
     "InventoryMovement",
@@ -51,10 +56,12 @@ __all__ = [
     "PaymentTransaction",
     "Permission",
     "Product",
+    "ProductPriceHistory",
     "RecommendationRecord",
     "ReportRecord",
     "Role",
     "RolePermission",
+    "SavedAnalyticsView",
     "ShoppingCart",
     "Supplier",
     "UploadedDataset",

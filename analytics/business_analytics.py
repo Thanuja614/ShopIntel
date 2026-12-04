@@ -72,14 +72,41 @@ def get_business_dashboard(
     business_id: int,
     start_date: Optional[datetime] = None,
     end_date: Optional[datetime] = None,
+    category: Optional[str] = None,
+    segment: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Compute executive dashboard KPIs, monthly/yearly sales, growth, and acquisition stats."""
-    cache_key = f"analytics:{business_id}:dashboard:{start_date}:{end_date}"
+    """Compute executive dashboard KPIs, monthly/yearly sales, growth, filters, and recent activity."""
+    cache_key = f"analytics:{business_id}:dashboard:{start_date}:{end_date}:{category}:{segment}"
     cached = cache.get(cache_key)
     if cached is not None:
         return cached
 
     df = _load_orders_df(db, business_id, start_date, end_date)
+    if segment:
+        seg_cust_ids = {
+            c.id
+            for c in db.query(Customer.id)
+            .filter(Customer.business_id == business_id, Customer.segment_label == segment)
+            .all()
+        }
+        df = df[df["customer_id"].isin(seg_cust_ids)] if not df.empty else df
+
+    if category and not df.empty:
+        cat_prod_ids = {
+            p.id
+            for p in db.query(Product.id)
+            .join(Category, Product.category_id == Category.id)
+            .filter(Product.business_id == business_id, Category.name == category)
+            .all()
+        }
+        matching_order_ids = {
+            oi.order_id
+            for oi in db.query(OrderItem.order_id)
+            .filter(OrderItem.order_id.in_(df["id"].tolist()), OrderItem.product_id.in_(cat_prod_ids))
+            .all()
+        } if cat_prod_ids else set()
+        df = df[df["id"].isin(matching_order_ids)]
+
     total_customers = db.query(Customer).filter(Customer.business_id == business_id).count()
     total_products = db.query(Product).filter(Product.business_id == business_id, Product.is_active.is_(True)).count()
 
@@ -98,6 +125,7 @@ def get_business_dashboard(
             "yearly_sales": [],
             "channel_breakdown": [],
             "customer_acquisition": [],
+            "recent_activities": [],
         }
         cache.set(cache_key, empty_res, ttl_seconds=120)
         return empty_res
@@ -167,6 +195,27 @@ def get_business_dashboard(
         for k, v in sorted(acq_counts.items(), key=lambda x: x[1], reverse=True)
     ]
 
+    recent_orders = (
+        db.query(Order)
+        .options(joinedload(Order.customer))
+        .filter(Order.business_id == business_id)
+        .order_by(Order.ordered_at.desc())
+        .limit(8)
+        .all()
+    )
+    recent_activities = [
+        {
+            "type": "order",
+            "reference": o.order_number,
+            "actor": o.customer.full_name if o.customer else f"Customer #{o.customer_id}",
+            "channel": o.channel,
+            "amount": round(o.total_amount, 2),
+            "status": o.status,
+            "timestamp": o.ordered_at,
+        }
+        for o in recent_orders
+    ]
+
     result = {
         "kpis": {
             "total_revenue": total_revenue,
@@ -181,6 +230,7 @@ def get_business_dashboard(
         "yearly_sales": yearly_sales,
         "channel_breakdown": channel_breakdown,
         "customer_acquisition": customer_acquisition,
+        "recent_activities": recent_activities,
     }
     cache.set(cache_key, result, ttl_seconds=120)
     return result
@@ -495,6 +545,23 @@ def get_marketing_analytics(db: Session, business_id: int) -> Dict[str, Any]:
     discounted = [o for o in orders if o.discount_amount > 0]
     full_price = [o for o in orders if o.discount_amount == 0]
 
+    # Campaign customer segmentation alignment
+    cust_seg_map = {
+        c.id: (c.segment_label or "Unsegmented")
+        for c in db.query(Customer).filter(Customer.business_id == business_id).all()
+    }
+    seg_campaign_perf: dict[str, dict[str, Any]] = defaultdict(lambda: {"orders": 0, "revenue": 0.0})
+    for o in orders:
+        if o.campaign_id:
+            seg = cust_seg_map.get(o.customer_id, "Unsegmented")
+            seg_campaign_perf[seg]["orders"] += 1
+            seg_campaign_perf[seg]["revenue"] += float(o.total_amount)
+
+    campaign_segments = [
+        {"segment": seg, "orders": vals["orders"], "revenue": round(vals["revenue"], 2)}
+        for seg, vals in sorted(seg_campaign_perf.items(), key=lambda x: x[1]["revenue"], reverse=True)
+    ]
+
     return {
         "summary": {
             "total_campaigns": len(campaigns),
@@ -504,6 +571,7 @@ def get_marketing_analytics(db: Session, business_id: int) -> Dict[str, Any]:
             "blended_cac": round(total_spend / max(total_conv, 1), 2),
         },
         "campaigns": campaign_metrics,
+        "campaign_segments": campaign_segments,
         "discount_impact": {
             "discounted_orders": len(discounted),
             "discounted_aov": round(float(np.mean([o.total_amount for o in discounted])) if discounted else 0.0, 2),

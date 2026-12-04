@@ -16,6 +16,8 @@ from ml_engine.anomaly_and_simulator import (
     simulate_what_if_scenario,
 )
 from ml_engine.churn_predictor import predict_customer_churn
+from ml_engine.purchase_predictor import predict_customer_purchase_and_retention
+from ml_engine.return_predictor import predict_product_return_rates
 from ml_engine.trend_predictor import predict_shopping_trends
 from recommendation_engine.recommender import compute_association_rules, get_recommendations
 
@@ -119,4 +121,22 @@ def automated_insights(
 ) -> List[Dict[str, Any]]:
     """Generate automated executive insights from live analytics and ML models."""
     return generate_automated_insights(db, current_user.business_id or 1)
+
+
+@router.get("/purchase-prediction")
+def customer_purchase_and_retention(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Predict repeat purchase probability, loyalty score, retention score, and VIPs."""
+    return predict_customer_purchase_and_retention(db, current_user.business_id or 1)
+
+
+@router.get("/return-prediction")
+def sku_return_prediction(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Predict expected product return rates using RandomForestRegressor."""
+    return predict_product_return_rates(db, current_user.business_id or 1)
 

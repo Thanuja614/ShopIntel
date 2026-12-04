@@ -23,7 +23,7 @@ class ReportRequest(BaseModel):
 
     report_type: str = Field(
         default="executive_summary",
-        pattern="^(executive_summary|customer_behavior|product_performance|inventory_planning|sales_forecast)$",
+        pattern="^(executive_summary|customer_behavior|product_performance|inventory_planning|sales_forecast|competitor_intelligence|returns_refunds|supplier_performance|pricing_analytics)$",
     )
     export_format: str = Field(default="pdf", pattern="^(csv|xlsx|pdf)$")
 
