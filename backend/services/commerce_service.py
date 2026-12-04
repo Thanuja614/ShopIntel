@@ -374,3 +374,4 @@ def list_campaigns(db: Session, business_id: int) -> List[MarketingCampaign]:
         .order_by(MarketingCampaign.start_date.desc())
         .all()
     )
+

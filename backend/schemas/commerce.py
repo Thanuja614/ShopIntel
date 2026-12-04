@@ -252,3 +252,4 @@ class CampaignResponse(BaseModel):
     end_date: datetime
     status: str
     is_synthetic: bool
+

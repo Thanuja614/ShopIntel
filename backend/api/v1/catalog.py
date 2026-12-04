@@ -149,3 +149,4 @@ def adjust_product_inventory(
         message="Inventory updated successfully.",
         detail=f"product_id={inv.product_id}, quantity_on_hand={inv.quantity_on_hand}",
     )
+

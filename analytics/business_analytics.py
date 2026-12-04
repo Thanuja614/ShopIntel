@@ -511,3 +511,4 @@ def get_marketing_analytics(db: Session, business_id: int) -> Dict[str, Any]:
             "full_price_aov": round(float(np.mean([o.total_amount for o in full_price])) if full_price else 0.0, 2),
         },
     }
+

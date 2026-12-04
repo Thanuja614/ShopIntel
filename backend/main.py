@@ -65,3 +65,4 @@ app.include_router(admin.router, prefix=prefix)
 def health_check() -> dict[str, str]:
     """Liveness probe."""
     return {"status": "ok", "service": "shopintel-api"}
+

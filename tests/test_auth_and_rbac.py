@@ -74,3 +74,4 @@ def test_rbac_blocks_analyst_from_admin_endpoints(
     allowed = client.get("/api/v1/admin/overview", headers=admin_headers)
     assert allowed.status_code == 200
     assert allowed.json()["system_health"]["database_connected"] is True
+

@@ -74,3 +74,4 @@ def test_cart_event_tracking(client: TestClient, admin_headers: dict[str, str]) 
     )
     assert resp.status_code == 201
     assert "cart_id=" in resp.json()["detail"]
+

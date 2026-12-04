@@ -258,3 +258,4 @@ export const ForecastingPage: React.FC = () => {
     </div>
   );
 };
+

@@ -229,3 +229,4 @@ def clear_business_cache(
     """Clear cached analytics computations for the business."""
     removed = cache.clear_prefix(f"analytics:{current_user.business_id or 1}:")
     return MessageResponse(message="Analytics cache cleared.", detail=f"removed={removed}")
+

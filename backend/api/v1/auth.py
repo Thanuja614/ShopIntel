@@ -141,3 +141,4 @@ def get_my_login_history(
 ) -> List[LoginActivityResponse]:
     """List recent login attempts for the current user."""
     return [LoginActivityResponse.model_validate(item) for item in list_login_history(db, user_id=current_user.id)]
+

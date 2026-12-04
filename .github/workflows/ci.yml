@@ -37,3 +37,4 @@ jobs:
         run: npm run build
       - name: Run Vitest suite
         run: npm test
+

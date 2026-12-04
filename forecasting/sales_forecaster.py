@@ -236,3 +236,4 @@ def run_sales_forecast(
 
     cache.set(cache_key, result, ttl_seconds=180)
     return result
+

@@ -31,3 +31,4 @@ def configure_logging(level: str = "INFO", log_file: Path | None = None) -> logg
 
 
 logger = configure_logging()
+

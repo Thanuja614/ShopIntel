@@ -256,3 +256,4 @@ def get_customer_purchase_history(db: Session, business_id: int, customer_id: in
             for o in orders
         ],
     }
+

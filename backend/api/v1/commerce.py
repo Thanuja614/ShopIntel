@@ -142,3 +142,4 @@ def add_campaign(
     """Create a marketing campaign."""
     campaign = create_campaign(db, current_user.business_id or 1, payload)
     return CampaignResponse.model_validate(campaign)
+

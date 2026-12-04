@@ -9,3 +9,4 @@
 - `reporting/`: Downloadable CSV, styled multi-sheet Excel (`.xlsx`), and PDF (`.pdf`) report generation.
 - `database/`: Alembic migration configuration (`alembic.ini`, `database/migrations/`) and idempotent RBAC + synthetic benchmark seeder (`database/seed.py`).
 - `frontend/`: React 18 + TypeScript + Vite + Tailwind CSS v4 + Recharts enterprise workspace.
+

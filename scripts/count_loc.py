@@ -58,3 +58,4 @@ if __name__ == "__main__":
     summary = count_lines(Path("."))
     for key, val in summary.items():
         print(f"{key}: {val}")
+

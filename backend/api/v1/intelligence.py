@@ -119,3 +119,4 @@ def automated_insights(
 ) -> List[Dict[str, Any]]:
     """Generate automated executive insights from live analytics and ML models."""
     return generate_automated_insights(db, current_user.business_id or 1)
+

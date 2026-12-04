@@ -132,3 +132,4 @@ def predict_customer_churn(db: Session, business_id: int) -> Dict[str, Any]:
     }
     cache.set(cache_key, result, ttl_seconds=180)
     return result
+

@@ -43,3 +43,4 @@ export interface AutomatedInsight {
   summary: string;
   recommended_action: string;
 }
+

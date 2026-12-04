@@ -302,3 +302,4 @@ def evaluate_business_data_quality(db: Session, business_id: int) -> Dict[str, A
             "customers_with_zero_orders": zero_order_customers,
         },
     }
+

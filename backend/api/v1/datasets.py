@@ -106,3 +106,4 @@ def load_synthetic_sample_dataset(
         message="Synthetic benchmark dataset initialized (clearly labeled is_synthetic=true).",
         detail=json.dumps(summary),
     )
+

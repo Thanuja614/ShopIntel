@@ -302,3 +302,4 @@ def adjust_inventory(
     cache.clear_prefix(f"analytics:{business_id}:")
     db.refresh(inv)
     return inv
+

@@ -96,3 +96,4 @@ def marketing_analytics(
 ) -> Dict[str, Any]:
     """Return campaign ROI, ROAS, CAC, CTR, and discount impact analysis."""
     return get_marketing_analytics(db, current_user.business_id or 1)
+

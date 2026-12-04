@@ -54,3 +54,4 @@ def create_notification(
     db.add(notif)
     db.flush()
     return notif
+

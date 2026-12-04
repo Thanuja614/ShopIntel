@@ -120,3 +120,4 @@ def generate_report_file(
     db.commit()
     db.refresh(record)
     return record
+

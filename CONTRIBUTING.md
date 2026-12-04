@@ -10,3 +10,4 @@
 2. Run `pytest -v`
 3. Run `cd frontend && npm run build && npm test`
 4. Ensure synthetic datasets are marked `is_synthetic=True` and never presented as real transactions.
+

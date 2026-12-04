@@ -106,3 +106,4 @@ def download_report(
         filename=Path(record.file_path).name,
         media_type=media_types.get(record.export_format, "application/octet-stream"),
     )
+

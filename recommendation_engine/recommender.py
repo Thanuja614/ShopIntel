@@ -209,3 +209,4 @@ def get_recommendations(
         "trending_recommendations": trending_recs,
         "frequently_bought_together": rules[:12],
     }
+

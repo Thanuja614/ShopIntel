@@ -213,3 +213,4 @@ class CustomerInteraction(Base):
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
 
     customer: Mapped["Customer"] = relationship(back_populates="interactions")
+

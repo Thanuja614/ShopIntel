@@ -58,3 +58,4 @@ export async function downloadProtectedFile(url: string, filename: string): Prom
   link.remove();
   URL.revokeObjectURL(objectUrl);
 }
+

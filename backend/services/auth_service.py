@@ -510,3 +510,4 @@ def list_login_history(db: Session, user_id: Optional[int] = None, limit: int = 
     if user_id is not None:
         query = query.filter(LoginActivity.user_id == user_id)
     return query.order_by(LoginActivity.created_at.desc()).limit(limit).all()
+

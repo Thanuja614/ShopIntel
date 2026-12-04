@@ -60,3 +60,4 @@ export const KpiCard: React.FC<{
     {sublabel && <p className="mt-1 text-xs text-slate-500">{sublabel}</p>}
   </div>
 );
+

@@ -164,3 +164,4 @@ class LoginActivity(Base):
     )
 
     user: Mapped[Optional["User"]] = relationship(back_populates="login_activities")
+

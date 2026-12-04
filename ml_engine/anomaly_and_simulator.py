@@ -247,3 +247,4 @@ def generate_automated_insights(db: Session, business_id: int) -> List[Dict[str,
         )
 
     return insights
+

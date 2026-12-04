@@ -46,3 +46,4 @@ def test_generate_and_download_csv_xlsx_pdf_reports(
         dl = client.get(dl_url, headers=analyst_headers)
         assert dl.status_code == 200
         assert len(dl.content) > 50
+

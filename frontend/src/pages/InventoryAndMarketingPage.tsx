@@ -222,3 +222,4 @@ export const MarketingPage: React.FC = () => {
     </div>
   );
 };
+

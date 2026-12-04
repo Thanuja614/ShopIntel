@@ -79,3 +79,4 @@ def test_ml_forecasting_trends_churn_recommendations_and_simulator(
     insights = client.get("/api/v1/intelligence/insights", headers=analyst_headers)
     assert insights.status_code == 200
     assert len(insights.json()) >= 3
+

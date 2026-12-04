@@ -1,1 +1,2 @@
 """Domain services for ShopIntel."""
+
