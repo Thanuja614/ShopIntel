@@ -1,0 +1,39 @@
+name: ShopIntel CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+      - name: Run Ruff lint
+        run: ruff check backend analytics forecasting ml_engine recommendation_engine reporting database tests
+      - name: Run Pytest suite
+        run: pytest -v
+
+  frontend-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install npm dependencies
+        run: npm ci
+      - name: Typecheck and production build
+        run: npm run build
+      - name: Run Vitest suite
+        run: npm test

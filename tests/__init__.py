@@ -1,0 +1,1 @@
+"""ShopIntel automated test suite."""
