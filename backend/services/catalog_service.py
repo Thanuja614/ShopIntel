@@ -8,7 +8,14 @@ from sqlalchemy.orm import Session, joinedload
 
 from backend.core.cache import cache
 from backend.core.exceptions import ConflictError, NotFoundError, ValidationFailureError
-from backend.db.models.catalog import Category, Inventory, InventoryMovement, Product, Supplier
+from backend.db.models.catalog import (
+    Category,
+    Inventory,
+    InventoryMovement,
+    Product,
+    ProductPriceHistory,
+    Supplier,
+)
 from backend.schemas.commerce import (
     CategoryCreate,
     InventoryAdjustRequest,
@@ -234,7 +241,19 @@ def update_product(
     if not product:
         raise NotFoundError("Product not found.")
 
-    for field, value in payload.model_dump(exclude_none=True).items():
+    updates = payload.model_dump(exclude_none=True)
+    if "unit_price" in updates and float(updates["unit_price"]) != float(product.unit_price):
+        db.add(
+            ProductPriceHistory(
+                business_id=business_id,
+                product_id=product.id,
+                old_price=float(product.unit_price),
+                new_price=float(updates["unit_price"]),
+                change_reason="catalog_update",
+            )
+        )
+
+    for field, value in updates.items():
         setattr(product, field, value)
 
     db.commit()

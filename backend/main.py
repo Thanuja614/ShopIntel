@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.api.v1 import admin, analytics, auth, catalog, commerce, datasets, intelligence, reports
+from backend.api.v1 import admin, analytics, auth, bi, catalog, commerce, datasets, intelligence, reports
 from backend.core.config import get_settings
 from backend.core.exceptions import register_exception_handlers
 from backend.core.logging import logger
@@ -58,6 +58,7 @@ app.include_router(datasets.router, prefix=prefix)
 app.include_router(analytics.router, prefix=prefix)
 app.include_router(intelligence.router, prefix=prefix)
 app.include_router(reports.router, prefix=prefix)
+app.include_router(bi.router, prefix=prefix)
 app.include_router(admin.router, prefix=prefix)
 
 

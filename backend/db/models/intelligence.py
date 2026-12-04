@@ -207,3 +207,83 @@ class AuditLog(Base):
     ip_address: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
 
+
+class CompetitorProduct(Base, TimestampMixin):
+    """Tracked competitor SKU pricing and market positioning record."""
+
+    __tablename__ = "competitor_products"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    business_id: Mapped[int] = mapped_column(
+        ForeignKey("businesses.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    product_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("products.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    competitor_name: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    competitor_sku: Mapped[str] = mapped_column(String(80), nullable=False)
+    product_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    category_name: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    competitor_price: Mapped[float] = mapped_column(Float, nullable=False)
+    promo_price: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    rating_avg: Mapped[float] = mapped_column(Float, default=4.1, nullable=False)
+    review_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    market_tier: Mapped[str] = mapped_column(String(40), default="mid_market", nullable=False)
+    availability_status: Mapped[str] = mapped_column(String(40), default="in_stock", nullable=False)
+    source_name: Mapped[str] = mapped_column(String(120), default="imported_feed", nullable=False)
+    tracked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    is_synthetic: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class SavedAnalyticsView(Base, TimestampMixin):
+    """Saved custom KPI & filter configuration in the BI Workspace."""
+
+    __tablename__ = "saved_analytics_views"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    business_id: Mapped[int] = mapped_column(
+        ForeignKey("businesses.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    module_key: Mapped[str] = mapped_column(String(80), default="bi_workspace", nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    filters_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    kpis_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    is_shared: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+
+class DataProcessingLog(Base):
+    """Audit trail of dataset validation, cleaning, import, and export operations."""
+
+    __tablename__ = "data_processing_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    business_id: Mapped[int] = mapped_column(
+        ForeignKey("businesses.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    dataset_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("uploaded_datasets.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    action: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(40), default="completed", nullable=False)
+    records_processed: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    details_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+

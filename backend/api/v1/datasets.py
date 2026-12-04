@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from backend.api.deps import get_current_user, require_roles
 from backend.db.models.auth import User
-from backend.db.models.intelligence import UploadedDataset
+from backend.db.models.intelligence import DataProcessingLog, UploadedDataset
 from backend.db.session import get_db
 from backend.schemas.common import MessageResponse
 from backend.services.dataset_service import evaluate_business_data_quality, ingest_dataset_file
@@ -93,6 +93,33 @@ def get_data_quality(
 ) -> Dict[str, Any]:
     """Run live data quality monitoring across catalog and customer records."""
     return evaluate_business_data_quality(db, current_user.business_id or 1)
+
+
+@router.get("/logs")
+def get_processing_logs(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> List[Dict[str, Any]]:
+    """List data validation, import, and processing activity logs."""
+    rows = (
+        db.query(DataProcessingLog)
+        .filter(DataProcessingLog.business_id == (current_user.business_id or 1))
+        .order_by(DataProcessingLog.created_at.desc())
+        .limit(50)
+        .all()
+    )
+    return [
+        {
+            "id": log.id,
+            "dataset_id": log.dataset_id,
+            "action": log.action,
+            "status": log.status,
+            "records_processed": log.records_processed,
+            "details": json.loads(log.details_json) if log.details_json else {},
+            "created_at": log.created_at,
+        }
+        for log in rows
+    ]
 
 
 @router.post("/seed-synthetic", response_model=MessageResponse)

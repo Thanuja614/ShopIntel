@@ -13,7 +13,9 @@ from analytics.business_analytics import (
     get_inventory_analytics,
     get_marketing_analytics,
 )
+from analytics.competitor_intelligence import get_competitor_intelligence
 from analytics.customer_intelligence import analyze_customers
+from analytics.returns_analytics import get_returns_and_refund_analytics
 from backend.db.models.commerce import Order
 from ml_engine.churn_predictor import predict_customer_churn
 from ml_engine.trend_predictor import predict_shopping_trends
@@ -148,7 +150,7 @@ def simulate_what_if_scenario(
 
 
 def generate_automated_insights(db: Session, business_id: int) -> List[Dict[str, Any]]:
-    """Synthesize plain-English executive insights and recommended actions from live analytics & ML."""
+    """Synthesize evidence-backed executive insights and actions across sales, customers, inventory, returns, and market position."""
     dash = get_business_dashboard(db, business_id)
     cust = analyze_customers(db, business_id)
     trends = predict_shopping_trends(db, business_id)
@@ -156,14 +158,19 @@ def generate_automated_insights(db: Session, business_id: int) -> List[Dict[str,
     inv = get_inventory_analytics(db, business_id)
     funnel = get_cart_and_funnel_analytics(db, business_id)
     anomalies = detect_sales_anomalies(db, business_id)
+    returns = get_returns_and_refund_analytics(db, business_id)
+    competitors = get_competitor_intelligence(db, business_id)
 
     insights: List[Dict[str, Any]] = []
     kpis = dash["kpis"]
 
     insights.append(
         {
+            "domain": "sales",
             "category": "Revenue Growth",
             "severity": "positive" if kpis["revenue_growth_pct"] >= 0 else "warning",
+            "metric_label": "Period Growth",
+            "metric_value": f"{kpis['revenue_growth_pct']:+.1f}%",
             "title": f"Revenue trend is {kpis['revenue_growth_pct']:+.1f}% period-over-period",
             "summary": (
                 f"Total revenue reached ${kpis['total_revenue']:,.2f} across {kpis['total_orders']} orders "
@@ -177,8 +184,11 @@ def generate_automated_insights(db: Session, business_id: int) -> List[Dict[str,
         top_trend = trends["emerging_products"][0]
         insights.append(
             {
+                "domain": "trends",
                 "category": "Emerging Trend",
                 "severity": "positive",
+                "metric_label": "45d Demand Lift",
+                "metric_value": f"{top_trend['demand_growth_pct']:+.1f}%",
                 "title": f"Surging demand detected for {top_trend['name']}",
                 "summary": (
                     f"{top_trend['name']} grew {top_trend['demand_growth_pct']:+.1f}% over the last 45 days "
@@ -192,12 +202,15 @@ def generate_automated_insights(db: Session, business_id: int) -> List[Dict[str,
     if high_risk > 0:
         insights.append(
             {
+                "domain": "customers",
                 "category": "Churn Risk",
                 "severity": "warning",
+                "metric_label": "High-Risk Buyers",
+                "metric_value": str(high_risk),
                 "title": f"{high_risk} customers flagged at high churn risk",
                 "summary": (
-                    f"Repeat purchase rate is {cust['summary']['repeat_purchase_rate_pct']:.1f}%. "
-                    f"Targeted win-back outreach can recover high-LTV accounts before inactivity deepens."
+                    f"Repeat purchase rate is {cust['summary']['repeat_purchase_rate_pct']:.1f}% "
+                    f"(avg CLV ${cust['summary']['avg_clv']:,.2f}). Targeted win-back outreach protects recurring revenue."
                 ),
                 "recommended_action": "Trigger automated win-back email campaign with a 10-15% loyalty incentive.",
             }
@@ -208,8 +221,11 @@ def generate_automated_insights(db: Session, business_id: int) -> List[Dict[str,
         first_sku = inv["low_stock_alerts"][0]
         insights.append(
             {
+                "domain": "inventory",
                 "category": "Inventory Alert",
                 "severity": "critical",
+                "metric_label": "SKUs Below Threshold",
+                "metric_value": str(low_count),
                 "title": f"{low_count} SKUs require immediate restocking",
                 "summary": (
                     f"Highest urgency: {first_sku['name']} ({first_sku['quantity_on_hand']} units left, "
@@ -219,17 +235,57 @@ def generate_automated_insights(db: Session, business_id: int) -> List[Dict[str,
             }
         )
 
+    ret_rate = returns["summary"]["overall_return_rate_pct"]
+    refund_amt = returns["summary"]["total_refund_amount"]
+    if returns["summary"]["returned_units"] > 0:
+        top_reason = returns["reason_breakdown"][0]["reason"] if returns["reason_breakdown"] else "Unspecified"
+        insights.append(
+            {
+                "domain": "returns",
+                "category": "Returns & Refunds",
+                "severity": "warning" if ret_rate >= 5.0 else "info",
+                "metric_label": "Return Rate",
+                "metric_value": f"{ret_rate:.1f}%",
+                "title": f"Return rate at {ret_rate:.1f}% (${refund_amt:,.2f} refunded)",
+                "summary": (
+                    f"Leading return driver is '{top_reason}'. "
+                    f"{returns['summary']['flagged_customers']} customers show elevated return velocity."
+                ),
+                "recommended_action": "Clarify product specifications on top-returned SKUs and review flagged accounts.",
+            }
+        )
+
+    if competitors["summary"]["tracked_listings"] > 0:
+        idx = competitors["summary"]["avg_price_index"]
+        oos_ops = competitors["summary"]["stockout_opportunities"]
+        insights.append(
+            {
+                "domain": "pricing",
+                "category": "Competitive Position",
+                "severity": "positive" if idx <= 102.0 else "warning",
+                "metric_label": "Market Price Index",
+                "metric_value": f"{idx:.1f}",
+                "title": f"Catalog priced at {idx:.1f} market index ({oos_ops} competitor stockouts)",
+                "summary": (
+                    f"{competitors['summary']['cheaper_than_market_pct']:.1f}% of tracked SKUs match or beat competitor pricing across "
+                    f"{competitors['summary']['competitors_count']} rivals."
+                ),
+                "recommended_action": "Capture margin on competitor stockout SKUs and test targeted price parity where gaps exceed 10%.",
+            }
+        )
+
     ab_rate = funnel["summary"]["abandonment_rate_pct"]
     rec_rev = funnel["summary"]["recoverable_revenue"]
     if ab_rate > 35:
         insights.append(
             {
+                "domain": "sales",
                 "category": "Cart Abandonment",
                 "severity": "warning",
+                "metric_label": "Abandonment Rate",
+                "metric_value": f"{ab_rate:.1f}%",
                 "title": f"Cart abandonment at {ab_rate:.1f}% (${rec_rev:,.2f} recoverable)",
-                "summary": (
-                    f"{funnel['summary']['abandoned_carts']} carts were abandoned across checkout/payment steps."
-                ),
+                "summary": f"{funnel['summary']['abandoned_carts']} carts were abandoned across checkout/payment steps.",
                 "recommended_action": "Enable 1-hour cart recovery reminders and audit payment retry flows.",
             }
         )
@@ -238,8 +294,11 @@ def generate_automated_insights(db: Session, business_id: int) -> List[Dict[str,
         top_anom = anomalies["anomalies"][0]
         insights.append(
             {
+                "domain": "sales",
                 "category": "Sales Anomaly",
                 "severity": "info",
+                "metric_label": "Z-Score",
+                "metric_value": f"{top_anom['z_score']:+.2f}",
                 "title": f"Unusual {top_anom['direction'].lower()} detected on {top_anom['date']}",
                 "summary": top_anom["explanation"],
                 "recommended_action": "Review campaign launch logs or stockout events on that date.",
