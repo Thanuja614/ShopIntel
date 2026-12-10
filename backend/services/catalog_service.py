@@ -17,11 +17,13 @@ from backend.db.models.catalog import (
 )
 from backend.schemas.commerce import (
     CategoryCreate,
+    CategoryUpdate,
     InventoryAdjustRequest,
     ProductCreate,
     ProductResponse,
     ProductUpdate,
     SupplierCreate,
+    SupplierUpdate,
 )
 from backend.services.audit_service import create_notification, record_audit_log
 from backend.services.auth_service import slugify
@@ -61,6 +63,58 @@ def list_categories(db: Session, business_id: int) -> list[Category]:
     )
 
 
+def update_category(
+    db: Session,
+    business_id: int,
+    category_id: int,
+    payload: CategoryUpdate,
+    actor_user_id: int | None = None,
+) -> Category:
+    """Update category metadata and slug with uniqueness check."""
+    category = (
+        db.query(Category)
+        .filter(Category.id == category_id, Category.business_id == business_id)
+        .first()
+    )
+    if not category:
+        raise NotFoundError(f"Category {category_id} not found.")
+
+    updates = payload.model_dump(exclude_unset=True)
+    if updates.get("name"):
+        new_slug = slugify(updates["name"])
+        conflict = (
+            db.query(Category)
+            .filter(
+                Category.business_id == business_id,
+                Category.slug == new_slug,
+                Category.id != category_id,
+            )
+            .first()
+        )
+        if conflict:
+            raise ConflictError(f"Category '{updates['name']}' already exists.")
+        category.name = updates["name"].strip()
+        category.slug = new_slug
+    if "description" in updates:
+        category.description = updates["description"]
+    if "parent_id" in updates:
+        category.parent_id = updates["parent_id"]
+
+    record_audit_log(
+        db,
+        action="category.updated",
+        resource_type="category",
+        resource_id=str(category.id),
+        user_id=actor_user_id,
+        business_id=business_id,
+        details=updates,
+    )
+    db.commit()
+    cache.clear_prefix(f"analytics:{business_id}:")
+    db.refresh(category)
+    return category
+
+
 def create_supplier(db: Session, business_id: int, payload: SupplierCreate) -> Supplier:
     """Create a supplier record."""
     supplier = Supplier(
@@ -85,6 +139,43 @@ def list_suppliers(db: Session, business_id: int) -> list[Supplier]:
         .order_by(Supplier.name.asc())
         .all()
     )
+
+
+def update_supplier(
+    db: Session,
+    business_id: int,
+    supplier_id: int,
+    payload: SupplierUpdate,
+    actor_user_id: int | None = None,
+) -> Supplier:
+    """Update supplier SLA metrics or contact information."""
+    supplier = (
+        db.query(Supplier)
+        .filter(Supplier.id == supplier_id, Supplier.business_id == business_id)
+        .first()
+    )
+    if not supplier:
+        raise NotFoundError(f"Supplier {supplier_id} not found.")
+
+    updates = payload.model_dump(exclude_unset=True)
+    for field, value in updates.items():
+        if field == "name" and value:
+            value = value.strip()
+        setattr(supplier, field, value)
+
+    record_audit_log(
+        db,
+        action="supplier.updated",
+        resource_type="supplier",
+        resource_id=str(supplier.id),
+        user_id=actor_user_id,
+        business_id=business_id,
+        details=updates,
+    )
+    db.commit()
+    cache.clear_prefix(f"analytics:{business_id}:")
+    db.refresh(supplier)
+    return supplier
 
 
 def to_product_response(product: Product) -> ProductResponse:

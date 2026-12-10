@@ -10,12 +10,14 @@ from backend.db.session import get_db
 from backend.schemas.commerce import (
     CategoryCreate,
     CategoryResponse,
+    CategoryUpdate,
     InventoryAdjustRequest,
     ProductCreate,
     ProductResponse,
     ProductUpdate,
     SupplierCreate,
     SupplierResponse,
+    SupplierUpdate,
 )
 from backend.schemas.common import MessageResponse, PaginatedResponse
 from backend.services.catalog_service import (
@@ -30,7 +32,9 @@ from backend.services.catalog_service import (
     list_products,
     list_suppliers,
     to_product_response,
+    update_category,
     update_product,
+    update_supplier,
 )
 
 router = APIRouter(prefix="/catalog", tags=["Catalog & Inventory"])
@@ -57,6 +61,24 @@ def add_category(
     return CategoryResponse.model_validate(cat)
 
 
+@router.patch("/categories/{category_id}", response_model=CategoryResponse)
+def patch_category(
+    category_id: int,
+    payload: CategoryUpdate,
+    current_user: User = Depends(require_roles("admin", "business_owner", "staff")),
+    db: Session = Depends(get_db),
+) -> CategoryResponse:
+    """Update product category name or description."""
+    cat = update_category(
+        db,
+        current_user.business_id or 1,
+        category_id,
+        payload,
+        actor_user_id=current_user.id,
+    )
+    return CategoryResponse.model_validate(cat)
+
+
 @router.get("/suppliers", response_model=list[SupplierResponse])
 def get_suppliers(
     current_user: User = Depends(get_current_user),
@@ -75,6 +97,24 @@ def add_supplier(
 ) -> SupplierResponse:
     """Create a new supplier."""
     sup = create_supplier(db, current_user.business_id or 1, payload)
+    return SupplierResponse.model_validate(sup)
+
+
+@router.patch("/suppliers/{supplier_id}", response_model=SupplierResponse)
+def patch_supplier(
+    supplier_id: int,
+    payload: SupplierUpdate,
+    current_user: User = Depends(require_roles("admin", "business_owner", "staff")),
+    db: Session = Depends(get_db),
+) -> SupplierResponse:
+    """Update supplier contact details, lead time, or reliability score."""
+    sup = update_supplier(
+        db,
+        current_user.business_id or 1,
+        supplier_id,
+        payload,
+        actor_user_id=current_user.id,
+    )
     return SupplierResponse.model_validate(sup)
 
 
