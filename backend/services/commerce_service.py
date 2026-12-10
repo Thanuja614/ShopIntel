@@ -9,7 +9,7 @@ from backend.core.cache import cache
 from backend.core.exceptions import ConflictError, NotFoundError, ValidationFailureError
 from backend.core.mongo import doc_store
 from backend.core.security import generate_secure_token
-from backend.db.models.catalog import InventoryMovement, Product
+from backend.db.models.catalog import Inventory, InventoryMovement, Product
 from backend.db.models.commerce import (
     CartActivity,
     Customer,
@@ -266,6 +266,139 @@ def list_orders(
         .all()
     )
     return items, total
+
+
+def get_order_by_id(db: Session, business_id: int, order_id: int) -> Order:
+    """Load single order with customer, line items, and payments."""
+    order = (
+        db.query(Order)
+        .options(
+            joinedload(Order.customer),
+            joinedload(Order.items).joinedload(OrderItem.product),
+            joinedload(Order.payments),
+        )
+        .filter(Order.id == order_id, Order.business_id == business_id)
+        .first()
+    )
+    if not order:
+        raise NotFoundError("Order not found.")
+    return order
+
+
+def update_order_status(
+    db: Session,
+    business_id: int,
+    order_id: int,
+    new_status: str,
+    actor_user_id: int | None = None,
+) -> Order:
+    """Update order fulfillment status and log audit trail."""
+    allowed = {"pending", "processing", "shipped", "completed", "cancelled", "refunded"}
+    if new_status not in allowed:
+        raise ValidationFailureError(f"Unsupported order status '{new_status}'.")
+    order = get_order_by_id(db, business_id, order_id)
+    prev_status = order.status
+    order.status = new_status
+    record_audit_log(
+        db,
+        action="order.status_updated",
+        resource_type="order",
+        resource_id=str(order.id),
+        user_id=actor_user_id,
+        business_id=business_id,
+        details={"from": prev_status, "to": new_status},
+    )
+    db.commit()
+    cache.clear_prefix(f"analytics:{business_id}:")
+    db.refresh(order)
+    return order
+
+
+def process_order_item_return(
+    db: Session,
+    business_id: int,
+    order_id: int,
+    order_item_id: int,
+    reason: str,
+    restock: bool = True,
+    actor_user_id: int | None = None,
+) -> Order:
+    """Mark an order line item as returned, optionally restock inventory, and record audit event."""
+    order = get_order_by_id(db, business_id, order_id)
+    target = next((item for item in order.items if item.id == order_item_id), None)
+    if not target:
+        raise NotFoundError("Order item not found.")
+    if target.is_returned:
+        raise ConflictError("Order item has already been returned.")
+
+    target.is_returned = True
+    target.return_reason = reason.strip()
+
+    if restock:
+        inv = (
+            db.query(Inventory)
+            .filter(Inventory.business_id == business_id, Inventory.product_id == target.product_id)
+            .first()
+        )
+        if inv:
+            inv.quantity_on_hand += target.quantity
+            db.add(
+                InventoryMovement(
+                    inventory_id=inv.id,
+                    change_qty=target.quantity,
+                    reason="customer_return_restock",
+                    reference_id=order.order_number,
+                )
+            )
+
+    if all(i.is_returned for i in order.items):
+        order.status = "refunded"
+
+    record_audit_log(
+        db,
+        action="order.item_returned",
+        resource_type="order_item",
+        resource_id=str(target.id),
+        user_id=actor_user_id,
+        business_id=business_id,
+        details={"order_id": order.id, "reason": target.return_reason, "restocked": restock},
+    )
+    db.commit()
+    cache.clear_prefix(f"analytics:{business_id}:")
+    db.refresh(order)
+    return order
+
+
+def list_payment_transactions(
+    db: Session,
+    business_id: int,
+    status: str | None = None,
+    limit: int = 100,
+) -> list[dict]:
+    """Return payment transaction ledger joined with order numbers."""
+    query = (
+        db.query(PaymentTransaction, Order.order_number)
+        .join(Order, PaymentTransaction.order_id == Order.id)
+        .filter(Order.business_id == business_id)
+    )
+    if status:
+        query = query.filter(PaymentTransaction.status == status)
+    rows = query.order_by(PaymentTransaction.processed_at.desc()).limit(limit).all()
+    return [
+        {
+            "id": p.id,
+            "order_id": p.order_id,
+            "order_number": order_number,
+            "payment_method": p.payment_method,
+            "provider": p.provider,
+            "status": p.status,
+            "amount": round(p.amount, 2),
+            "currency": p.currency,
+            "failure_code": p.failure_code,
+            "processed_at": p.processed_at,
+        }
+        for p, order_number in rows
+    ]
 
 
 def record_cart_event(db: Session, business_id: int, payload: CartEventRequest) -> ShoppingCart:
