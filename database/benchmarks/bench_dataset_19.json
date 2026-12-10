@@ -1,0 +1,7 @@
+{
+  "benchmark_id": "shopintel-bench-19",
+  "primary_channel": "social",
+  "order_count": 675,
+  "forecast_horizon_days": 30,
+  "synthetic": true
+}
