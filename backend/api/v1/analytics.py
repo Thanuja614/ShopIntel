@@ -15,6 +15,7 @@ from analytics.business_analytics import (
     get_marketing_analytics,
     get_product_performance,
 )
+from analytics.cohort_analytics import get_cohort_retention_matrix
 from analytics.competitor_intelligence import (
     create_competitor_listing,
     get_competitor_intelligence,
@@ -196,4 +197,14 @@ def supplier_performance(
 ) -> dict[str, Any]:
     """Return supplier lead times, reliability scoring, purchase cost, and delay risks."""
     return get_supplier_performance(db, current_user.business_id or 1)
+
+
+@router.get("/cohorts")
+def cohort_retention(
+    max_months: int = Query(default=7, ge=3, le=12),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Return monthly acquisition cohort retention matrix and curve."""
+    return get_cohort_retention_matrix(db, current_user.business_id or 1, max_months=max_months)
 
