@@ -8,6 +8,7 @@ export const ForecastingPage: React.FC = () => {
   const [horizon, setHorizon] = useState(30);
   const [forecast, setForecast] = useState<any>(null);
   const [anomalies, setAnomalies] = useState<any>(null);
+  const [backtest, setBacktest] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -15,12 +16,14 @@ export const ForecastingPage: React.FC = () => {
     setLoading(true);
     setError("");
     try {
-      const [fc, anom] = await Promise.all([
+      const [fc, anom, bt] = await Promise.all([
         apiRequest(`/intelligence/forecast?horizon_days=${horizon}`),
         apiRequest("/intelligence/anomalies"),
+        apiRequest("/intelligence/forecast/backtest").catch(() => null),
       ]);
       setForecast(fc);
       setAnomalies(anom);
+      setBacktest(bt);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load forecasting models");
     } finally {
@@ -153,6 +156,55 @@ export const ForecastingPage: React.FC = () => {
           </div>
         </Panel>
       </div>
+
+      {backtest && backtest.status === "ready" && (
+        <Panel
+          title="Rolling Expanding-Window Time-Series Cross-Validation"
+          subtitle={`Overall CV winner: ${backtest.best_overall_model} across ${backtest.folds.length} expanding folds (${backtest.training_days} days)`}
+          noPadding
+        >
+          <div className="grid gap-4 border-b border-slate-200 p-4 md:grid-cols-2">
+            {backtest.folds.map((f: any) => (
+              <div key={f.fold} className="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+                <div className="flex items-center justify-between font-semibold text-slate-900">
+                  <span>Fold #{f.fold} ({f.train_days}d train / {f.val_days}d val)</span>
+                  <StatusBadge tone="info">Winner: {f.winner}</StatusBadge>
+                </div>
+                <p className="mt-1 font-mono text-[11px] text-slate-500">
+                  Validation window: {f.val_start} → {f.val_end}
+                </p>
+              </div>
+            ))}
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-500">
+                  <th className="px-4 py-2">Model</th>
+                  <th className="px-4 py-2 text-right">Folds</th>
+                  <th className="px-4 py-2 text-right">Mean RMSE ($)</th>
+                  <th className="px-4 py-2 text-right">Mean MAE ($)</th>
+                  <th className="px-4 py-2 text-right">Mean MAPE %</th>
+                </tr>
+              </thead>
+              <tbody>
+                {backtest.model_summary.map((row: any) => (
+                  <tr key={row.model} className="border-b border-slate-100">
+                    <td className="px-4 py-2 font-medium text-slate-900">
+                      {row.model}{" "}
+                      {row.model === backtest.best_overall_model && <StatusBadge tone="success">Best CV</StatusBadge>}
+                    </td>
+                    <td className="px-4 py-2 text-right tabular-nums">{row.folds_evaluated}</td>
+                    <td className="px-4 py-2 text-right font-semibold tabular-nums">${row.avg_rmse}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">${row.avg_mae}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{row.avg_mape_pct}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+      )}
     </div>
   );
 };
