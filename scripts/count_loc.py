@@ -39,7 +39,7 @@ def count_lines(root: Path) -> dict[str, int]:
             continue
 
         rel = path.relative_to(root).parts[0]
-        if rel in {"backend", "database"}:
+        if rel in {"backend", "database", "automation"}:
             buckets["backend"] += non_empty
         elif rel in {"analytics", "forecasting", "ml_engine", "recommendation_engine", "reporting"}:
             buckets["ml_and_analytics"] += non_empty
