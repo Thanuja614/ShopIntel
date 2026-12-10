@@ -3,7 +3,7 @@
 import json
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from backend.api.deps import get_current_user, require_roles
@@ -13,6 +13,7 @@ from backend.db.session import get_db
 from backend.schemas.common import MessageResponse
 from backend.services.dataset_service import (
     evaluate_business_data_quality,
+    export_entity_csv,
     ingest_dataset_file,
 )
 from database.seed import seed_synthetic_dataset
@@ -135,5 +136,21 @@ def load_synthetic_sample_dataset(
     return MessageResponse(
         message="Synthetic benchmark dataset initialized (clearly labeled is_synthetic=true).",
         detail=json.dumps(summary),
+    )
+
+
+@router.get("/export/{entity}")
+def export_dataset_entity(
+    entity: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Download products, customers, or orders dataset as CSV."""
+    csv_body = export_entity_csv(db, current_user.business_id or 1, entity)
+    filename = f"shopintel_{entity.lower().strip()}.csv"
+    return Response(
+        content=csv_body,
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 

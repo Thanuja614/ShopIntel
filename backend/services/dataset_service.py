@@ -1,19 +1,20 @@
 """Dataset upload, validation, column mapping, preprocessing, quality monitoring, and versioning."""
 
+import csv
 import json
-from io import BytesIO
+from io import BytesIO, StringIO
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from backend.core.cache import cache
 from backend.core.config import get_settings
 from backend.core.exceptions import ValidationFailureError
 from backend.core.mongo import doc_store
 from backend.db.models.catalog import Category, Inventory, Product
-from backend.db.models.commerce import Customer
+from backend.db.models.commerce import Customer, Order
 from backend.db.models.intelligence import (
     CompetitorProduct,
     DataProcessingLog,
@@ -362,4 +363,98 @@ def evaluate_business_data_quality(db: Session, business_id: int) -> dict[str, A
             "customers_with_zero_orders": zero_order_customers,
         },
     }
+
+
+def export_entity_csv(db: Session, business_id: int, entity: str) -> str:
+    """Serialize live products, customers, or orders into a clean RFC-4180 CSV string."""
+    normalized = entity.lower().strip()
+    buf = StringIO()
+
+    if normalized == "products":
+        rows = (
+            db.query(Product)
+            .options(joinedload(Product.category), joinedload(Product.inventory))
+            .filter(Product.business_id == business_id)
+            .order_by(Product.id.asc())
+            .all()
+        )
+        fields = ["sku", "name", "category", "unit_price", "cost_price", "stock_on_hand", "is_active", "is_synthetic"]
+        writer = csv.DictWriter(buf, fieldnames=fields)
+        writer.writeheader()
+        for p in rows:
+            writer.writerow(
+                {
+                    "sku": p.sku,
+                    "name": p.name,
+                    "category": p.category.name if p.category else "",
+                    "unit_price": p.unit_price,
+                    "cost_price": p.cost_price,
+                    "stock_on_hand": p.inventory.quantity_on_hand if p.inventory else 0,
+                    "is_active": p.is_active,
+                    "is_synthetic": p.is_synthetic,
+                }
+            )
+        return buf.getvalue()
+
+    if normalized == "customers":
+        rows = (
+            db.query(Customer)
+            .filter(Customer.business_id == business_id)
+            .order_by(Customer.id.asc())
+            .all()
+        )
+        fields = [
+            "external_id",
+            "full_name",
+            "email",
+            "country",
+            "city",
+            "segment_label",
+            "lifetime_value",
+            "total_orders",
+            "is_synthetic",
+        ]
+        writer = csv.DictWriter(buf, fieldnames=fields)
+        writer.writeheader()
+        for c in rows:
+            writer.writerow(
+                {
+                    "external_id": c.external_id,
+                    "full_name": c.full_name,
+                    "email": c.email,
+                    "country": c.country,
+                    "city": c.city or "",
+                    "segment_label": c.segment_label or "",
+                    "lifetime_value": c.lifetime_value,
+                    "total_orders": c.total_orders,
+                    "is_synthetic": c.is_synthetic,
+                }
+            )
+        return buf.getvalue()
+
+    if normalized == "orders":
+        rows = (
+            db.query(Order)
+            .filter(Order.business_id == business_id)
+            .order_by(Order.ordered_at.desc())
+            .all()
+        )
+        fields = ["order_number", "customer_id", "status", "channel", "total_amount", "discount_amount", "ordered_at"]
+        writer = csv.DictWriter(buf, fieldnames=fields)
+        writer.writeheader()
+        for o in rows:
+            writer.writerow(
+                {
+                    "order_number": o.order_number,
+                    "customer_id": o.customer_id,
+                    "status": o.status,
+                    "channel": o.channel,
+                    "total_amount": o.total_amount,
+                    "discount_amount": o.discount_amount,
+                    "ordered_at": o.ordered_at.isoformat() if o.ordered_at else "",
+                }
+            )
+        return buf.getvalue()
+
+    raise ValidationFailureError("Unsupported export entity. Choose 'products', 'customers', or 'orders'.")
 
