@@ -2,6 +2,7 @@
 
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from backend.api.deps import get_current_user, require_roles
@@ -21,11 +22,15 @@ from backend.services.commerce_service import (
     create_campaign,
     create_customer,
     create_order,
+    get_order_by_id,
     list_campaigns,
     list_customers,
     list_orders,
+    list_payment_transactions,
+    process_order_item_return,
     record_cart_event,
     to_order_response,
+    update_order_status,
 )
 
 router = APIRouter(prefix="/commerce", tags=["Customers, Orders & Campaigns"])
@@ -106,6 +111,80 @@ def add_order(
         actor_user_id=current_user.id,
     )
     return to_order_response(order)
+
+
+class OrderStatusPatch(BaseModel):
+    """Order status update payload."""
+
+    status: str = Field(..., pattern="^(pending|processing|shipped|completed|cancelled|refunded)$")
+
+
+class OrderItemReturnRequest(BaseModel):
+    """Process return for an order line item."""
+
+    order_item_id: int
+    reason: str = Field(..., min_length=2, max_length=120)
+    restock: bool = True
+
+
+@router.get("/orders/{order_id}", response_model=OrderResponse)
+def get_order_detail(
+    order_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> OrderResponse:
+    """Get full details of a single order."""
+    order = get_order_by_id(db, current_user.business_id or 1, order_id)
+    return to_order_response(order)
+
+
+@router.patch("/orders/{order_id}/status", response_model=OrderResponse)
+def patch_order_status(
+    order_id: int,
+    payload: OrderStatusPatch,
+    current_user: User = Depends(require_roles("admin", "business_owner", "staff")),
+    db: Session = Depends(get_db),
+) -> OrderResponse:
+    """Update order fulfillment status."""
+    order = update_order_status(
+        db,
+        current_user.business_id or 1,
+        order_id,
+        payload.status,
+        actor_user_id=current_user.id,
+    )
+    return to_order_response(order)
+
+
+@router.post("/orders/{order_id}/return", response_model=OrderResponse)
+def return_order_item(
+    order_id: int,
+    payload: OrderItemReturnRequest,
+    current_user: User = Depends(require_roles("admin", "business_owner", "staff")),
+    db: Session = Depends(get_db),
+) -> OrderResponse:
+    """Process a line-item return and optionally restock inventory."""
+    order = process_order_item_return(
+        db,
+        current_user.business_id or 1,
+        order_id,
+        payload.order_item_id,
+        payload.reason,
+        restock=payload.restock,
+        actor_user_id=current_user.id,
+    )
+    return to_order_response(order)
+
+
+@router.get("/payments")
+def get_payments_ledger(
+    status: str | None = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=300),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    """List recent payment transactions."""
+    return list_payment_transactions(db, current_user.business_id or 1, status=status, limit=limit)
 
 
 @router.post("/cart-events", response_model=MessageResponse, status_code=201)
