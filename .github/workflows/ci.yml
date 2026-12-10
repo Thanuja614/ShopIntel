@@ -17,7 +17,7 @@ jobs:
       - name: Install Python dependencies
         run: pip install -r requirements.txt
       - name: Run Ruff lint
-        run: ruff check backend analytics forecasting ml_engine recommendation_engine reporting database tests
+        run: ruff check backend analytics forecasting ml_engine recommendation_engine reporting automation database scripts tests
       - name: Run Pytest suite
         run: pytest -v
 
