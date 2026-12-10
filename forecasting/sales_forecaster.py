@@ -21,12 +21,13 @@ from backend.db.models.commerce import Order
 from backend.db.models.intelligence import ForecastingResult
 
 
-def _build_time_features(dates: pd.Series) -> pd.DataFrame:
+def _build_time_features(dates: pd.Series, base_min: pd.Timestamp | None = None) -> pd.DataFrame:
     """Build deterministic calendar and Fourier seasonality features from dates."""
-    day_index = (dates - dates.min()).dt.days.astype(float)
-    dow = dates.dt.dayofweek.astype(float)
+    origin = dates.min() if base_min is None else base_min
+    day_index = (dates - origin).dt.days.astype(float)
+    dow = dates.dt.day_of_week.astype(float)
     dom = dates.dt.day.astype(float)
-    doy = dates.dt.dayofyear.astype(float)
+    doy = dates.dt.day_of_year.astype(float)
     return pd.DataFrame(
         {
             "trend_idx": day_index,
@@ -153,19 +154,7 @@ def run_sales_forecast(
     best_model.fit(X_all, y_all)
     last_date = daily["date"].max()
     future_dates = pd.Series(pd.date_range(last_date + timedelta(days=1), periods=max(horizon_days, 90), freq="D"))
-    base_min = daily["date"].min()
-    future_df = pd.DataFrame(
-        {
-            "trend_idx": (future_dates - base_min).dt.days.astype(float),
-            "is_weekend": (future_dates.dt.dayofweek >= 5).astype(float),
-            "dow_sin": np.sin(2 * np.pi * future_dates.dt.dayofweek.astype(float) / 7.0),
-            "dow_cos": np.cos(2 * np.pi * future_dates.dt.dayofweek.astype(float) / 7.0),
-            "year_sin": np.sin(2 * np.pi * future_dates.dt.dayofyear.astype(float) / 365.25),
-            "year_cos": np.cos(2 * np.pi * future_dates.dt.dayofyear.astype(float) / 365.25),
-            "month_sin": np.sin(2 * np.pi * future_dates.dt.day.astype(float) / 31.0),
-            "month_cos": np.cos(2 * np.pi * future_dates.dt.day.astype(float) / 31.0),
-        }
-    )
+    future_df = _build_time_features(future_dates, base_min=daily["date"].min())
     future_preds = np.clip(best_model.predict(future_df), 0.0, None)
 
     daily_forecast = [
