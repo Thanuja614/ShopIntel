@@ -21,6 +21,7 @@ from ml_engine.purchase_predictor import predict_customer_purchase_and_retention
 from ml_engine.return_predictor import predict_product_return_rates
 from ml_engine.sku_pricing_optimizer import optimize_sku_price
 from ml_engine.trend_predictor import predict_shopping_trends
+from recommendation_engine.next_best_offer import get_customer_next_best_offer
 from recommendation_engine.recommender import (
     compute_association_rules,
     get_recommendations,
@@ -184,4 +185,14 @@ def optimize_single_sku_price(
         product_id=payload.product_id,
         price_elasticity=payload.price_elasticity,
     )
+
+
+@router.get("/next-best-offer/{customer_id}")
+def customer_next_best_offer(
+    customer_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Generate personalized Next-Best-Offer action and SKU shortlist for a customer."""
+    return get_customer_next_best_offer(db, current_user.business_id or 1, customer_id)
 
