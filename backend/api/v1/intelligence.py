@@ -19,6 +19,7 @@ from ml_engine.churn_predictor import predict_customer_churn
 from ml_engine.model_registry import get_model_registry_summary, retrain_all_models
 from ml_engine.purchase_predictor import predict_customer_purchase_and_retention
 from ml_engine.return_predictor import predict_product_return_rates
+from ml_engine.sku_pricing_optimizer import optimize_sku_price
 from ml_engine.trend_predictor import predict_shopping_trends
 from recommendation_engine.recommender import (
     compute_association_rules,
@@ -35,6 +36,13 @@ class WhatIfRequest(BaseModel):
     discount_pct: float = Field(default=0.0, ge=0.0, le=60.0)
     marketing_budget_change_pct: float = Field(default=0.0, ge=-80.0, le=200.0)
     price_elasticity: float = Field(default=-1.35, ge=-4.0, le=-0.1)
+
+
+class SkuPriceOptimizeRequest(BaseModel):
+    """Single-SKU price optimization payload."""
+
+    product_id: int
+    price_elasticity: float = Field(default=-1.4, ge=-4.0, le=-0.1)
 
 
 @router.get("/forecast")
@@ -161,4 +169,19 @@ def trigger_retrain(
 ) -> dict[str, Any]:
     """Clear ML cache and retrain all predictive models."""
     return retrain_all_models(db, current_user.business_id or 1, user_id=current_user.id)
+
+
+@router.post("/optimize-sku-price")
+def optimize_single_sku_price(
+    payload: SkuPriceOptimizeRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Simulate gross profit and margin curve across candidate prices for a SKU."""
+    return optimize_sku_price(
+        db,
+        current_user.business_id or 1,
+        product_id=payload.product_id,
+        price_elasticity=payload.price_elasticity,
+    )
 
