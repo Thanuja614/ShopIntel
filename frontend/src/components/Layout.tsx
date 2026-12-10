@@ -5,6 +5,7 @@ import {
   Bell,
   Boxes,
   Compass,
+  Cpu,
   FileSpreadsheet,
   LayoutDashboard,
   Lightbulb,
@@ -58,6 +59,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: "/app/forecasting", label: "Sales Forecasting", icon: LineChart },
       { to: "/app/trends", label: "Trend Prediction", icon: TrendingUp },
       { to: "/app/recommendations", label: "Recommendations", icon: Sparkles },
+      { to: "/app/ml-lab", label: "ML Lab & Cohorts", icon: Cpu },
     ],
   },
   {
