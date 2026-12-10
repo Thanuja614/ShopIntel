@@ -1,0 +1,9 @@
+name: Bug Report
+description: Report a defect in ShopIntel backend, ML, or BI UI
+body:
+  - type: input
+    id: module
+    attributes:
+      label: Affected Module
+    validations:
+      required: true
