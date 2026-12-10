@@ -11,6 +11,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { ForecastingPage } from "./pages/ForecastingPage";
 import { InventoryPage, MarketingPage } from "./pages/InventoryAndMarketingPage";
 import { LandingPage } from "./pages/LandingPage";
+import { OrdersFulfillmentPage } from "./pages/OrdersFulfillmentPage";
 import { PricingAndCompetitorPage } from "./pages/PricingAndCompetitorPage";
 import { ProductAndFunnelPage } from "./pages/ProductAndFunnelPage";
 import { AdminPage, ProfilePage } from "./pages/ReportsAndAdminPages";
@@ -47,6 +48,7 @@ export const AppRoutes: React.FC = () => (
       <Route path="trends" element={<TrendsPage />} />
       <Route path="recommendations" element={<RecommendationsPage />} />
       <Route path="inventory" element={<InventoryPage />} />
+      <Route path="orders" element={<OrdersFulfillmentPage />} />
       <Route path="marketing" element={<MarketingPage />} />
       <Route path="bi" element={<BiWorkspacePage />} />
       <Route path="reports" element={<BiWorkspacePage />} />
