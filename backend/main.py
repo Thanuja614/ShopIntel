@@ -10,6 +10,7 @@ from backend.api.v1 import (
     admin,
     analytics,
     auth,
+    automation,
     bi,
     catalog,
     commerce,
@@ -69,6 +70,7 @@ app.include_router(analytics.router, prefix=prefix)
 app.include_router(intelligence.router, prefix=prefix)
 app.include_router(reports.router, prefix=prefix)
 app.include_router(bi.router, prefix=prefix)
+app.include_router(automation.router, prefix=prefix)
 app.include_router(admin.router, prefix=prefix)
 
 
