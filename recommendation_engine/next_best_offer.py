@@ -25,8 +25,8 @@ def get_customer_next_best_offer(db: Session, business_id: int, customer_id: int
         (p for p in churn_res.get("predictions", []) if p.get("customer_id") == customer_id),
         None,
     )
-    churn_prob = float(churn_entry["churn_probability"]) if churn_entry else 0.25
-    churn_risk = str(churn_entry["risk_level"]) if churn_entry else "Low"
+    churn_prob = float(churn_entry.get("churn_probability", 0.25)) if churn_entry else 0.25
+    churn_risk = str(churn_entry.get("risk_tier") or churn_entry.get("risk_level") or "Low") if churn_entry else "Low"
 
     recs = get_recommendations(db, business_id, customer_id=customer_id, limit=4)
     recommended_skus = recs.get("personalized") or recs.get("trending_recommendations") or []

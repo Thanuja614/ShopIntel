@@ -4,8 +4,11 @@ from fastapi.testclient import TestClient
 
 
 def test_next_best_offer_endpoint(client: TestClient, analyst_headers: dict[str, str]) -> None:
-    customers = client.get("/api/v1/commerce/customers?page_size=5", headers=analyst_headers).json()["items"]
-    cid = customers[0]["id"]
+    churn = client.get("/api/v1/intelligence/churn", headers=analyst_headers).json()
+    preds = churn.get("predictions", [])
+    cid = preds[0]["customer_id"] if preds else (
+        client.get("/api/v1/commerce/customers?page_size=5", headers=analyst_headers).json()["items"][0]["id"]
+    )
 
     resp = client.get(f"/api/v1/intelligence/next-best-offer/{cid}", headers=analyst_headers)
     assert resp.status_code == 200
