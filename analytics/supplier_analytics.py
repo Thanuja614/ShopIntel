@@ -55,9 +55,15 @@ def get_supplier_performance(db: Session, business_id: int) -> dict[str, Any]:
         tot_rev = sum(rev_by_pid[p.id] for p in s_prods)
         tot_cogs = sum(cogs_by_pid[p.id] for p in s_prods)
         tot_ret = sum(ret_by_pid[p.id] for p in s_prods)
-        low_stock_skus = sum(
-            1 for p in s_prods if p.inventory and p.inventory.quantity_on_hand <= p.inventory.reorder_point
-        )
+        low_stock_skus = 0
+        reorder_units = 0
+        estimated_po_cost = 0.0
+        for p in s_prods:
+            if p.inventory and p.inventory.quantity_on_hand <= p.inventory.reorder_point:
+                low_stock_skus += 1
+                qty = max(p.inventory.reorder_quantity, (p.inventory.reorder_point * 2) - p.inventory.quantity_on_hand, 10)
+                reorder_units += qty
+                estimated_po_cost += qty * float(p.cost_price)
         ret_rate = round((tot_ret / max(tot_units, 1)) * 100.0, 2)
         composite_score = round(
             (s.reliability_score * 65.0)
@@ -83,20 +89,40 @@ def get_supplier_performance(db: Session, business_id: int) -> dict[str, Any]:
                 "revenue_generated": round(tot_rev, 2),
                 "return_rate_pct": ret_rate,
                 "low_stock_skus": low_stock_skus,
+                "recommended_reorder_units": reorder_units,
+                "estimated_po_cost": round(estimated_po_cost, 2),
                 "performance_score": composite_score,
                 "status": risk_status,
             }
         )
 
     rows.sort(key=lambda x: x["performance_score"], reverse=True)
+    procurement_queue = sorted(
+        [
+            {
+                "supplier_id": r["supplier_id"],
+                "supplier_name": r["name"],
+                "low_stock_skus": r["low_stock_skus"],
+                "recommended_reorder_units": r["recommended_reorder_units"],
+                "estimated_po_cost": r["estimated_po_cost"],
+                "lead_time_days": r["lead_time_days"],
+            }
+            for r in rows
+            if r["low_stock_skus"] > 0
+        ],
+        key=lambda x: x["estimated_po_cost"],
+        reverse=True,
+    )
     result = {
         "summary": {
             "total_suppliers": len(rows),
             "avg_lead_time_days": round(float(np.mean([r["lead_time_days"] for r in rows])) if rows else 0.0, 1),
             "avg_reliability_pct": round(float(np.mean([r["reliability_score_pct"] for r in rows])) if rows else 0.0, 1),
             "at_risk_suppliers": sum(1 for r in rows if r["status"] == "Delay Risk"),
+            "total_recommended_po_cost": round(sum(p["estimated_po_cost"] for p in procurement_queue), 2),
         },
         "suppliers": rows,
+        "procurement_queue": procurement_queue,
     }
     cache.set(cache_key, result, ttl_seconds=120)
     return result
