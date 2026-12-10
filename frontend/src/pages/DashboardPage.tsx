@@ -24,6 +24,8 @@ export const DashboardPage: React.FC = () => {
   const [prodData, setProdData] = useState<any>(null);
   const [invData, setInvData] = useState<any>(null);
   const [trendsData, setTrendsData] = useState<any>(null);
+  const [geoData, setGeoData] = useState<any>(null);
+  const [channelData, setChannelData] = useState<any>(null);
   const [insights, setInsights] = useState<AutomatedInsight[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
 
@@ -46,13 +48,15 @@ export const DashboardPage: React.FC = () => {
       if (segmentFilter) params.set("segment", segmentFilter);
       const qs = params.toString() ? `?${params.toString()}` : "";
 
-      const [dash, comp, cust, prod, inv, tr, ins, cats] = await Promise.all([
+      const [dash, comp, cust, prod, inv, tr, geo, chan, ins, cats] = await Promise.all([
         apiRequest<any>(`/analytics/dashboard${qs}`),
         apiRequest<any>(`/analytics/comparison?days=${compareDays}`),
         apiRequest<any>("/analytics/customers"),
         apiRequest<any>("/analytics/products"),
         apiRequest<any>("/analytics/inventory"),
         apiRequest<any>("/intelligence/trends"),
+        apiRequest<any>("/analytics/geography"),
+        apiRequest<any>("/analytics/channels"),
         apiRequest<AutomatedInsight[]>("/intelligence/insights"),
         apiRequest<Array<{ name: string }>>("/catalog/categories"),
       ]);
@@ -62,6 +66,8 @@ export const DashboardPage: React.FC = () => {
       setProdData(prod);
       setInvData(inv);
       setTrendsData(tr);
+      setGeoData(geo);
+      setChannelData(chan);
       setInsights(ins);
       setCategories(cats.map((c) => c.name));
     } catch (err) {
@@ -382,6 +388,73 @@ export const DashboardPage: React.FC = () => {
                 </div>
               </div>
             ))}
+          </div>
+        </Panel>
+      </div>
+
+      {/* Row 4: Channel Attribution & Regional Revenue Mix */}
+      <div className="grid gap-4 lg:grid-cols-12">
+        <Panel
+          title="Channel Attribution & Margin Mix"
+          subtitle={`Top margin channel: ${channelData?.summary?.highest_margin_channel ?? "N/A"}`}
+          className="lg:col-span-6"
+          noPadding
+        >
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-500">
+                  <th className="px-4 py-2">Channel</th>
+                  <th className="px-4 py-2 text-right">Orders</th>
+                  <th className="px-4 py-2 text-right">Revenue</th>
+                  <th className="px-4 py-2 text-right">Margin %</th>
+                  <th className="px-4 py-2 text-right">Promo Share</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(channelData?.channels || []).map((c: any) => (
+                  <tr key={c.channel} className="border-b border-slate-100">
+                    <td className="px-4 py-2 font-medium text-slate-900 capitalize">{c.channel}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{c.orders}</td>
+                    <td className="px-4 py-2 text-right font-semibold tabular-nums">${c.revenue.toLocaleString()}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{c.gross_margin_pct}%</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{c.promo_order_share_pct}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+
+        <Panel
+          title="Regional Revenue & Repeat Buyer Concentration"
+          subtitle={`${geoData?.summary?.total_countries ?? 0} countries · ${geoData?.summary?.total_cities ?? 0} cities tracked`}
+          className="lg:col-span-6"
+          noPadding
+        >
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-500">
+                  <th className="px-4 py-2">Country</th>
+                  <th className="px-4 py-2 text-right">Buyers</th>
+                  <th className="px-4 py-2 text-right">Revenue</th>
+                  <th className="px-4 py-2 text-right">Share</th>
+                  <th className="px-4 py-2 text-right">Repeat %</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(geoData?.countries || []).slice(0, 6).map((g: any) => (
+                  <tr key={g.country} className="border-b border-slate-100">
+                    <td className="px-4 py-2 font-medium text-slate-900">{g.country}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{g.active_buyers}</td>
+                    <td className="px-4 py-2 text-right font-semibold tabular-nums">${g.revenue.toLocaleString()}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{g.revenue_share_pct}%</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{g.repeat_buyer_rate_pct}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </Panel>
       </div>
