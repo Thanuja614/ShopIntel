@@ -13,6 +13,14 @@ class CategoryCreate(BaseModel):
     parent_id: int | None = None
 
 
+class CategoryUpdate(BaseModel):
+    """Update product category metadata."""
+
+    name: str | None = Field(default=None, min_length=2, max_length=120)
+    description: str | None = None
+    parent_id: int | None = None
+
+
 class CategoryResponse(BaseModel):
     """Product category response."""
 
@@ -34,6 +42,16 @@ class SupplierCreate(BaseModel):
     phone: str | None = None
     lead_time_days: int = Field(default=7, ge=1, le=180)
     reliability_score: float = Field(default=0.95, ge=0.0, le=1.0)
+
+
+class SupplierUpdate(BaseModel):
+    """Update supplier contact info, lead time, or reliability score."""
+
+    name: str | None = Field(default=None, min_length=2, max_length=160)
+    contact_email: EmailStr | None = None
+    phone: str | None = None
+    lead_time_days: int | None = Field(default=None, ge=1, le=180)
+    reliability_score: float | None = Field(default=None, ge=0.0, le=1.0)
 
 
 class SupplierResponse(BaseModel):
