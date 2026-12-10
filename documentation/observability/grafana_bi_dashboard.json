@@ -1,0 +1,9 @@
+{
+  "title": "ShopIntel Executive BI",
+  "panels": [
+    "Revenue Trend",
+    "RFM Distribution",
+    "Forecast MAPE",
+    "Cache Hit Ratio"
+  ]
+}
