@@ -11,6 +11,7 @@ from backend.db.session import get_db
 from backend.schemas.commerce import (
     CampaignCreate,
     CampaignResponse,
+    CampaignUpdate,
     CartEventRequest,
     CustomerCreate,
     CustomerResponse,
@@ -32,6 +33,7 @@ from backend.services.commerce_service import (
     process_order_item_return,
     record_cart_event,
     to_order_response,
+    update_campaign,
     update_customer,
     update_order_status,
 )
@@ -251,5 +253,23 @@ def add_campaign(
 ) -> CampaignResponse:
     """Create a marketing campaign."""
     campaign = create_campaign(db, current_user.business_id or 1, payload)
+    return CampaignResponse.model_validate(campaign)
+
+
+@router.patch("/campaigns/{campaign_id}", response_model=CampaignResponse)
+def patch_campaign(
+    campaign_id: int,
+    payload: CampaignUpdate,
+    current_user: User = Depends(require_roles("admin", "business_owner", "analyst")),
+    db: Session = Depends(get_db),
+) -> CampaignResponse:
+    """Update marketing campaign budget, metrics, or active/paused status."""
+    campaign = update_campaign(
+        db,
+        current_user.business_id or 1,
+        campaign_id,
+        payload,
+        actor_user_id=current_user.id,
+    )
     return CampaignResponse.model_validate(campaign)
 

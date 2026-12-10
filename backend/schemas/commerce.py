@@ -259,6 +259,19 @@ class CampaignCreate(BaseModel):
     status: str = "active"
 
 
+class CampaignUpdate(BaseModel):
+    """Update marketing campaign budget, performance metrics, or lifecycle status."""
+
+    status: str | None = Field(default=None, pattern="^(draft|active|paused|completed)$")
+    budget: float | None = Field(default=None, gt=0)
+    spend: float | None = Field(default=None, ge=0)
+    discount_percent: float | None = Field(default=None, ge=0, le=90)
+    impressions: int | None = Field(default=None, ge=0)
+    clicks: int | None = Field(default=None, ge=0)
+    conversions: int | None = Field(default=None, ge=0)
+    attributed_revenue: float | None = Field(default=None, ge=0)
+
+
 class CampaignResponse(BaseModel):
     """Marketing campaign record."""
 
