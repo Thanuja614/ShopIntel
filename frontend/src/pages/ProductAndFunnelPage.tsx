@@ -19,6 +19,7 @@ export const ProductAndFunnelPage: React.FC = () => {
   const [returnsData, setReturnsData] = useState<any>(null);
   const [returnMl, setReturnMl] = useState<any>(null);
   const [funnelData, setFunnelData] = useState<any>(null);
+  const [cartRecovery, setCartRecovery] = useState<any>(null);
   const [categoriesList, setCategoriesList] = useState<Array<{ id: number; name: string }>>([]);
   const [movements, setMovements] = useState<any[]>([]);
   const [search, setSearch] = useState("");
@@ -52,12 +53,13 @@ export const ProductAndFunnelPage: React.FC = () => {
     setLoading(true);
     setError("");
     try {
-      const [p, lc, ret, retPred, f, cats, movs] = await Promise.all([
+      const [p, lc, ret, retPred, f, recov, cats, movs] = await Promise.all([
         apiRequest("/analytics/products"),
         apiRequest("/analytics/lifecycle"),
         apiRequest("/analytics/returns"),
         apiRequest("/intelligence/return-prediction"),
         apiRequest("/analytics/cart-funnel"),
+        apiRequest("/analytics/cart-recovery"),
         apiRequest<Array<{ id: number; name: string }>>("/catalog/categories"),
         apiRequest<any[]>("/catalog/inventory/movements?limit=120"),
       ]);
@@ -66,6 +68,7 @@ export const ProductAndFunnelPage: React.FC = () => {
       setReturnsData(ret);
       setReturnMl(retPred);
       setFunnelData(f);
+      setCartRecovery(recov);
       setCategoriesList(cats);
       setMovements(movs);
       if (cats.length > 0 && newCatId === "") {
@@ -497,6 +500,46 @@ export const ProductAndFunnelPage: React.FC = () => {
                 ))}
               </tbody>
             </table>
+          </Panel>
+
+          <Panel
+            title="Stock-Validated Abandoned Cart Recovery Queue"
+            subtitle={`Recoverable value $${Number(cartRecovery?.summary?.stock_backed_recoverable_value ?? 0).toLocaleString()} across ${cartRecovery?.summary?.abandoned_carts ?? 0} abandoned sessions`}
+            className="lg:col-span-2"
+            noPadding
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-500">
+                    <th className="px-4 py-2">Customer</th>
+                    <th className="px-4 py-2">Drop-Off Stage</th>
+                    <th className="px-4 py-2 text-right">Cart Value</th>
+                    <th className="px-4 py-2 text-right">Offer</th>
+                    <th className="px-4 py-2 text-right">Expected Lift</th>
+                    <th className="px-4 py-2">Stock Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(cartRecovery?.recovery_queue || []).slice(0, 12).map((item: any) => (
+                    <tr key={item.cart_id} className="border-b border-slate-100">
+                      <td className="px-4 py-2 font-medium text-slate-900">{item.customer_name}</td>
+                      <td className="px-4 py-2 text-slate-600 capitalize">{item.abandoned_stage}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">${item.estimated_value.toFixed(2)}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{item.suggested_incentive_pct}% off</td>
+                      <td className="px-4 py-2 text-right font-semibold tabular-nums text-emerald-700">
+                        ${item.projected_recovery_value.toFixed(2)}
+                      </td>
+                      <td className="px-4 py-2">
+                        <StatusBadge tone={item.stock_ready ? "success" : "warning"}>
+                          {item.stock_ready ? "Stock Ready" : "Low / Unverified"}
+                        </StatusBadge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </Panel>
         </div>
       )}
