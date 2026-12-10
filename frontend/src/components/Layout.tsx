@@ -13,6 +13,7 @@ import {
   Megaphone,
   Menu,
   Package,
+  Receipt,
   Scale,
   ShieldCheck,
   Sparkles,
@@ -62,6 +63,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     heading: "Operations & BI",
     items: [
+      { to: "/app/orders", label: "Orders & Payments", icon: Receipt },
       { to: "/app/inventory", label: "Inventory & Suppliers", icon: Boxes },
       { to: "/app/bi", label: "BI Workspace & Data", icon: FileSpreadsheet },
     ],
