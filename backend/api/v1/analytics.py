@@ -27,6 +27,7 @@ from analytics.customer_intelligence import (
 )
 from analytics.lifecycle_analytics import get_product_lifecycle
 from analytics.pricing_analytics import get_smart_pricing_analytics
+from analytics.regional_analytics import get_geography_analytics
 from analytics.returns_analytics import get_returns_and_refund_analytics
 from analytics.supplier_analytics import get_supplier_performance
 from backend.api.deps import get_current_user, require_roles
@@ -217,4 +218,13 @@ def cart_recovery_opportunities(
 ) -> dict[str, Any]:
     """Return stock-validated abandoned cart recovery queue and SKU-level recovery opportunity."""
     return get_cart_recovery_opportunities(db, current_user.business_id or 1)
+
+
+@router.get("/geography")
+def regional_geography_analytics(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Return revenue, order count, AOV, and repeat buyer rate across countries and top cities."""
+    return get_geography_analytics(db, current_user.business_id or 1)
 
