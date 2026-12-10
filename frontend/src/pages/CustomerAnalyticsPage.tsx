@@ -13,6 +13,7 @@ export const CustomerAnalyticsPage: React.FC = () => {
   const [riskFilter, setRiskFilter] = useState("ALL");
   const [page, setPage] = useState(1);
   const [historyModal, setHistoryModal] = useState<any>(null);
+  const [nboOffer, setNboOffer] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const pageSize = 15;
@@ -41,8 +42,12 @@ export const CustomerAnalyticsPage: React.FC = () => {
   }, []);
 
   const openHistory = async (customerId: number) => {
-    const res = await apiRequest(`/analytics/customers/${customerId}/history`);
+    const [res, nbo] = await Promise.all([
+      apiRequest(`/analytics/customers/${customerId}/history`),
+      apiRequest(`/intelligence/next-best-offer/${customerId}`).catch(() => null),
+    ]);
     setHistoryModal(res);
+    setNboOffer(nbo);
   };
 
   if (loading) return <LoadingState label="Computing RFM, churn risk, loyalty, and repeat purchase models..." />;
@@ -321,12 +326,40 @@ export const CustomerAnalyticsPage: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => setHistoryModal(null)}
+                onClick={() => {
+                  setHistoryModal(null);
+                  setNboOffer(null);
+                }}
                 className="rounded border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50"
               >
                 Close
               </button>
             </div>
+            {nboOffer && (
+              <div className="mt-3 rounded border border-blue-200 bg-blue-50/60 p-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-blue-950">
+                    Next-Best-Offer: {nboOffer.offer.action_type}
+                  </span>
+                  <StatusBadge tone="info">
+                    {nboOffer.offer.recommended_discount_pct}% Offer · {nboOffer.offer.channel}
+                  </StatusBadge>
+                </div>
+                <p className="mt-1 text-slate-700">{nboOffer.offer.rationale}</p>
+                {nboOffer.recommended_products?.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {nboOffer.recommended_products.slice(0, 3).map((prod: any) => (
+                      <span
+                        key={prod.product_id}
+                        className="rounded border border-blue-200 bg-white px-2 py-0.5 text-[11px] text-slate-700"
+                      >
+                        {prod.name} (${prod.unit_price})
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             <div className="mt-3 space-y-2">
               {historyModal.orders?.map((ord: any) => (
                 <div key={ord.order_number} className="rounded border border-slate-200 p-2.5 text-xs">
