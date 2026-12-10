@@ -14,6 +14,9 @@ export const PricingAndCompetitorPage: React.FC = () => {
   const [discountPct, setDiscountPct] = useState(10);
   const [mktChange, setMktChange] = useState(15);
   const [simResult, setSimResult] = useState<any>(null);
+  const [skuOpt, setSkuOpt] = useState<any>(null);
+  const [skuElasticity, setSkuElasticity] = useState(-1.4);
+  const [skuOptLoading, setSkuOptLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const pageSize = 15;
@@ -50,6 +53,22 @@ export const PricingAndCompetitorPage: React.FC = () => {
       }),
     });
     setSimResult(res);
+  };
+
+  const runSkuOptimizer = async (productId: number, elasticityValue = skuElasticity) => {
+    setSkuOptLoading(true);
+    try {
+      const res = await apiRequest("/intelligence/optimize-sku-price", {
+        method: "POST",
+        body: JSON.stringify({
+          product_id: productId,
+          price_elasticity: elasticityValue,
+        }),
+      });
+      setSkuOpt(res);
+    } finally {
+      setSkuOptLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -148,6 +167,7 @@ export const PricingAndCompetitorPage: React.FC = () => {
                     <th className="px-4 py-2 text-right">Suggested</th>
                     <th className="px-4 py-2">Strategy</th>
                     <th className="px-4 py-2 text-right">Proj Rev Δ</th>
+                    <th className="px-4 py-2 text-right">Optimizer</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -163,12 +183,94 @@ export const PricingAndCompetitorPage: React.FC = () => {
                         {s.projected_revenue_delta_pct >= 0 ? "+" : ""}
                         {s.projected_revenue_delta_pct}%
                       </td>
+                      <td className="px-4 py-2 text-right">
+                        <button
+                          type="button"
+                          onClick={() => void runSkuOptimizer(s.product_id)}
+                          className="rounded border border-slate-300 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          Simulate Curve
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           </Panel>
+
+          {(skuOpt || skuOptLoading) && (
+            <Panel
+              title={
+                skuOpt
+                  ? `SKU Profit Optimization Curve — ${skuOpt.product.name} (${skuOpt.product.sku})`
+                  : "Simulating SKU Elasticity Curve..."
+              }
+              subtitle={
+                skuOpt
+                  ? `Optimal price $${skuOpt.recommendation.optimal_price} (${skuOpt.recommendation.price_delta_pct >= 0 ? "+" : ""}${skuOpt.recommendation.price_delta_pct}%) · Expected Margin ${skuOpt.recommendation.expected_margin_pct}% · Profit Uplift $${skuOpt.recommendation.profit_uplift}`
+                  : undefined
+              }
+              actions={
+                skuOpt && (
+                  <div className="flex items-center gap-2 text-xs">
+                    <label className="text-slate-500">Elasticity:</label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min={-3.5}
+                      max={-0.2}
+                      value={skuElasticity}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setSkuElasticity(val);
+                        void runSkuOptimizer(skuOpt.product.product_id, val);
+                      }}
+                      className="w-20 rounded border border-slate-300 px-2 py-0.5 text-right tabular-nums"
+                    />
+                  </div>
+                )
+              }
+            >
+              {skuOptLoading ? (
+                <p className="text-xs text-slate-500">Computing candidate price scenarios...</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-[11px] font-medium text-slate-500">
+                        <th className="py-1.5 pr-3">Price Δ</th>
+                        <th className="py-1.5 pr-3 text-right">Candidate Price</th>
+                        <th className="py-1.5 pr-3 text-right">Proj Units</th>
+                        <th className="py-1.5 pr-3 text-right">Proj Revenue</th>
+                        <th className="py-1.5 pr-3 text-right">Proj Profit</th>
+                        <th className="py-1.5 text-right">Margin %</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {skuOpt.scenario_curve.map((pt: any) => (
+                        <tr
+                          key={pt.price_delta_pct}
+                          className={`border-b border-slate-100 ${
+                            pt.price_delta_pct === skuOpt.recommendation.price_delta_pct ? "bg-emerald-50/70 font-semibold" : ""
+                          }`}
+                        >
+                          <td className="py-1.5 pr-3 tabular-nums">
+                            {pt.price_delta_pct > 0 ? `+${pt.price_delta_pct}` : pt.price_delta_pct}%
+                          </td>
+                          <td className="py-1.5 pr-3 text-right tabular-nums">${pt.candidate_price}</td>
+                          <td className="py-1.5 pr-3 text-right tabular-nums">{pt.projected_units}</td>
+                          <td className="py-1.5 pr-3 text-right tabular-nums">${pt.projected_revenue.toLocaleString()}</td>
+                          <td className="py-1.5 pr-3 text-right tabular-nums">${pt.projected_profit.toLocaleString()}</td>
+                          <td className="py-1.5 text-right tabular-nums">{pt.margin_pct}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Panel>
+          )}
         </div>
       )}
 
