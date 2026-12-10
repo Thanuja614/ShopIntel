@@ -1,9 +1,13 @@
 """ShopIntel FastAPI application entrypoint."""
 
+import time
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 import backend.db.models
 from backend.api.v1 import (
@@ -18,15 +22,19 @@ from backend.api.v1 import (
     intelligence,
     reports,
 )
+from backend.core.cache import cache
 from backend.core.config import get_settings
 from backend.core.exceptions import register_exception_handlers
 from backend.core.logging import logger
+from backend.core.mongo import doc_store
 from backend.core.rate_limit import RateLimitMiddleware
 from backend.db.base import Base
+from backend.db.models.auth import Business, User
 from backend.db.session import SessionLocal, engine
 from database.seed import seed_default_accounts, seed_synthetic_dataset
 
 settings = get_settings()
+_START_TIME = time.monotonic()
 
 
 @asynccontextmanager
@@ -78,4 +86,39 @@ app.include_router(admin.router, prefix=prefix)
 def health_check() -> dict[str, str]:
     """Liveness probe."""
     return {"status": "ok", "service": "shopintel-api"}
+
+
+@app.get("/health/ready", tags=["System"])
+def readiness_check() -> dict[str, Any]:
+    """Readiness probe verifying SQL database connectivity and seeded tenants."""
+    db_ok = True
+    businesses = 0
+    users = 0
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+            businesses = db.query(Business).count()
+            users = db.query(User).count()
+    except SQLAlchemyError:
+        db_ok = False
+
+    return {
+        "status": "ready" if db_ok else "unavailable",
+        "database_connected": db_ok,
+        "businesses": businesses,
+        "users": users,
+    }
+
+
+@app.get("/health/metrics", tags=["System"])
+def runtime_metrics() -> dict[str, Any]:
+    """Lightweight operational diagnostics for monitoring integrations."""
+    return {
+        "service": "shopintel-api",
+        "environment": settings.app_env,
+        "uptime_seconds": round(time.monotonic() - _START_TIME, 2),
+        "cache_backend": cache.backend_name,
+        "cache_stats": cache.stats(),
+        "document_store_backend": doc_store.backend_name,
+    }
 
