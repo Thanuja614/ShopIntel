@@ -3,7 +3,7 @@
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import text
+from sqlalchemy import func, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 
@@ -141,14 +141,23 @@ def add_business(
 
 @router.get("/audit-logs")
 def get_audit_logs(
+    action: str | None = Query(default=None),
+    resource_type: str | None = Query(default=None),
+    user_id: int | None = Query(default=None),
     limit: int = Query(default=100, ge=1, le=500),
     current_user: User = Depends(require_roles("admin", "business_owner")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
-    """Return recent security and operations audit logs."""
+    """Return recent security and operations audit logs with optional filters."""
     query = db.query(AuditLog)
     if current_user.role.name != "admin":
         query = query.filter(AuditLog.business_id == current_user.business_id)
+    if action:
+        query = query.filter(AuditLog.action.ilike(f"%{action.strip()}%"))
+    if resource_type:
+        query = query.filter(AuditLog.resource_type == resource_type.strip())
+    if user_id is not None:
+        query = query.filter(AuditLog.user_id == user_id)
     logs = query.order_by(AuditLog.created_at.desc()).limit(limit).all()
     return [
         {
@@ -164,6 +173,38 @@ def get_audit_logs(
         }
         for item in logs
     ]
+
+
+@router.get("/audit-logs/summary")
+def get_audit_logs_summary(
+    current_user: User = Depends(require_roles("admin", "business_owner")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Return aggregated audit log counts grouped by action and resource type."""
+    base_filter = []
+    if current_user.role.name != "admin":
+        base_filter.append(AuditLog.business_id == current_user.business_id)
+
+    total = db.query(AuditLog).filter(*base_filter).count()
+    action_rows = (
+        db.query(AuditLog.action, func.count(AuditLog.id))
+        .filter(*base_filter)
+        .group_by(AuditLog.action)
+        .order_by(func.count(AuditLog.id).desc())
+        .all()
+    )
+    resource_rows = (
+        db.query(AuditLog.resource_type, func.count(AuditLog.id))
+        .filter(*base_filter)
+        .group_by(AuditLog.resource_type)
+        .order_by(func.count(AuditLog.id).desc())
+        .all()
+    )
+    return {
+        "total_events": total,
+        "by_action": [{"action": a, "count": int(c)} for a, c in action_rows],
+        "by_resource_type": [{"resource_type": r, "count": int(c)} for r, c in resource_rows],
+    }
 
 
 @router.get("/login-activities", response_model=list[LoginActivityResponse])
