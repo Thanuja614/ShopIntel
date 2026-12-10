@@ -4,6 +4,7 @@ import { LoadingState } from "./components/DataState";
 import { AppLayout } from "./components/Layout";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ForgotPasswordPage, LoginPage, RegisterPage } from "./pages/AuthPages";
+import { AutomationPage } from "./pages/AutomationPage";
 import { BiWorkspacePage } from "./pages/BiWorkspacePage";
 import { BusinessInsightsPage } from "./pages/BusinessInsightsPage";
 import { CustomerAnalyticsPage } from "./pages/CustomerAnalyticsPage";
@@ -53,6 +54,7 @@ export const AppRoutes: React.FC = () => (
       <Route path="orders" element={<OrdersFulfillmentPage />} />
       <Route path="marketing" element={<MarketingPage />} />
       <Route path="bi" element={<BiWorkspacePage />} />
+      <Route path="automation" element={<AutomationPage />} />
       <Route path="reports" element={<BiWorkspacePage />} />
       <Route path="admin" element={<AdminPage />} />
       <Route path="profile" element={<ProfilePage />} />

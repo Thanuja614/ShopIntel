@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
+  Activity,
   BarChart2,
   Bell,
   Boxes,
@@ -68,6 +69,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: "/app/orders", label: "Orders & Payments", icon: Receipt },
       { to: "/app/inventory", label: "Inventory & Suppliers", icon: Boxes },
       { to: "/app/bi", label: "BI Workspace & Data", icon: FileSpreadsheet },
+      { to: "/app/automation", label: "Automation & Alerts", icon: Activity },
     ],
   },
 ];
