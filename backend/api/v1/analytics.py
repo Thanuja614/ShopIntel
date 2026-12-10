@@ -15,6 +15,7 @@ from analytics.business_analytics import (
     get_marketing_analytics,
     get_product_performance,
 )
+from analytics.cart_recovery import get_cart_recovery_opportunities
 from analytics.cohort_analytics import get_cohort_retention_matrix
 from analytics.competitor_intelligence import (
     create_competitor_listing,
@@ -207,4 +208,13 @@ def cohort_retention(
 ) -> dict[str, Any]:
     """Return monthly acquisition cohort retention matrix and curve."""
     return get_cohort_retention_matrix(db, current_user.business_id or 1, max_months=max_months)
+
+
+@router.get("/cart-recovery")
+def cart_recovery_opportunities(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Return stock-validated abandoned cart recovery queue and SKU-level recovery opportunity."""
+    return get_cart_recovery_opportunities(db, current_user.business_id or 1)
 
