@@ -14,6 +14,15 @@ ShopIntel is an enterprise-oriented e-commerce analytics, machine learning forec
 - **Shopping Trend Prediction & Recommendation Engine**: 12-month seasonal demand index, peak windows, emerging SKU slopes, Apriori co-purchase rules, and cosine similarity recommendations.
 - **Inventory Planning & Supplier Performance**: Days-of-supply, restock confirmation workflow, supplier lead times, reliability scoring, and delay risk alerts.
 - **BI Workspace & Advanced Data Management**: Interactive multi-KPI comparison builder, saved analytics views, PDF/Excel/CSV custom report builder, dataset version history, and data processing activity logs.
+- **Orders, Payments, ML Registry, Cohorts & Automation**: Order fulfillment & line-item return workflow (`/app/orders`), live 4-model ML Evaluation Lab + Monthly Cohort Retention heatmap (`/app/ml-lab`), Catalog SKU/Price History + Movement Ledger (`/app/products`), and configurable Automation Alert Rules (`/app/automation`).
+- **Operational CLI (`scripts/shopintel_cli.py`)**: Supports `seed`, `health`, `audit-quality`, `run-alerts`, `export-report`, and `loc-report`.
+
+## Technical Documentation
+- [Architecture Overview](documentation/ARCHITECTURE.md)
+- [REST API Reference](documentation/API_REFERENCE.md)
+- [ML Models & Metrics](documentation/ML_MODELS_AND_METRICS.md)
+- [Deployment & Operations Guide](documentation/DEPLOYMENT_GUIDE.md)
+- [Security & RBAC Model](documentation/SECURITY_AND_RBAC.md)
 
 > [!NOTE]
 > The seeded demo dataset is explicitly labeled (`is_synthetic=true`) and is never presented as real customer transactions.
