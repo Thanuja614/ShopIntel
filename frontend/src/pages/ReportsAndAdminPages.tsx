@@ -10,6 +10,9 @@ export const AdminPage: React.FC = () => {
   const [overview, setOverview] = useState<any>(null);
   const [users, setUsers] = useState<any[]>([]);
   const [logs, setLogs] = useState<any[]>([]);
+  const [auditSummary, setAuditSummary] = useState<any>(null);
+  const [actionFilter, setActionFilter] = useState("");
+  const [resourceFilter, setResourceFilter] = useState("");
   const [loginActs, setLoginActs] = useState<any[]>([]);
   const [confirmUser, setConfirmUser] = useState<{ id: number; name: string; nextActive: boolean } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -19,22 +22,28 @@ export const AdminPage: React.FC = () => {
     setLoading(true);
     setError("");
     try {
-      const [ov, us, lg, la] = await Promise.all([
+      const qs = new URLSearchParams({ limit: "30" });
+      if (actionFilter.trim()) qs.set("action", actionFilter.trim());
+      if (resourceFilter) qs.set("resource_type", resourceFilter);
+
+      const [ov, us, lg, lgSum, la] = await Promise.all([
         apiRequest("/admin/overview"),
         apiRequest<any[]>("/admin/users"),
-        apiRequest<any[]>("/admin/audit-logs?limit=20"),
+        apiRequest<any[]>(`/admin/audit-logs?${qs.toString()}`),
+        apiRequest("/admin/audit-logs/summary").catch(() => null),
         apiRequest<any[]>("/admin/login-activities?limit=15"),
       ]);
       setOverview(ov);
       setUsers(us);
       setLogs(lg);
+      setAuditSummary(lgSum);
       setLoginActs(la);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Admin access required");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [actionFilter, resourceFilter]);
 
   useEffect(() => {
     void load();
@@ -113,16 +122,48 @@ export const AdminPage: React.FC = () => {
           </table>
         </Panel>
 
-        <Panel title="Security Audit Trail" className="lg:col-span-5" noPadding>
-          <div className="divide-y divide-slate-100">
-            {logs.slice(0, 10).map((l) => (
-              <div key={l.id} className="flex justify-between px-4 py-2 text-xs">
-                <span className="font-mono text-[11px] text-slate-800">{l.action}</span>
-                <span className="text-slate-500">
-                  {l.resource_type} #{l.resource_id || "-"}
-                </span>
-              </div>
-            ))}
+        <Panel
+          title="Security Audit Trail"
+          subtitle={auditSummary ? `${auditSummary.total_events} total immutable events logged` : undefined}
+          className="lg:col-span-5"
+          actions={
+            <div className="flex items-center gap-1.5">
+              <select
+                value={resourceFilter}
+                onChange={(e) => setResourceFilter(e.target.value)}
+                className="rounded border border-slate-300 bg-white px-2 py-1 text-[11px]"
+              >
+                <option value="">All Resources</option>
+                {(auditSummary?.by_resource_type || []).map((r: any) => (
+                  <option key={r.resource_type} value={r.resource_type}>
+                    {r.resource_type} ({r.count})
+                  </option>
+                ))}
+              </select>
+              <input
+                type="search"
+                placeholder="Action filter..."
+                value={actionFilter}
+                onChange={(e) => setActionFilter(e.target.value)}
+                className="w-28 rounded border border-slate-300 bg-white px-2 py-1 text-[11px]"
+              />
+            </div>
+          }
+          noPadding
+        >
+          <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
+            {logs.length === 0 ? (
+              <p className="px-4 py-4 text-xs text-slate-500">No audit events match the selected filters.</p>
+            ) : (
+              logs.slice(0, 15).map((l) => (
+                <div key={l.id} className="flex justify-between px-4 py-2 text-xs">
+                  <span className="font-mono text-[11px] text-slate-800">{l.action}</span>
+                  <span className="text-slate-500">
+                    {l.resource_type} #{l.resource_id || "-"}
+                  </span>
+                </div>
+              ))
+            )}
           </div>
         </Panel>
       </div>
