@@ -21,6 +21,7 @@ from backend.db.models.commerce import (
 from backend.db.models.intelligence import MarketingCampaign
 from backend.schemas.commerce import (
     CampaignCreate,
+    CampaignUpdate,
     CartEventRequest,
     CustomerCreate,
     CustomerUpdate,
@@ -549,4 +550,39 @@ def list_campaigns(db: Session, business_id: int) -> list[MarketingCampaign]:
         .order_by(MarketingCampaign.start_date.desc())
         .all()
     )
+
+
+def update_campaign(
+    db: Session,
+    business_id: int,
+    campaign_id: int,
+    payload: CampaignUpdate,
+    actor_user_id: int | None = None,
+) -> MarketingCampaign:
+    """Update marketing campaign status, budget, or performance counters."""
+    campaign = (
+        db.query(MarketingCampaign)
+        .filter(MarketingCampaign.id == campaign_id, MarketingCampaign.business_id == business_id)
+        .first()
+    )
+    if not campaign:
+        raise NotFoundError(f"Campaign {campaign_id} not found.")
+
+    updates = payload.model_dump(exclude_unset=True)
+    for field, value in updates.items():
+        setattr(campaign, field, value)
+
+    record_audit_log(
+        db,
+        action="campaign.updated",
+        resource_type="campaign",
+        resource_id=str(campaign.id),
+        user_id=actor_user_id,
+        business_id=business_id,
+        details=updates,
+    )
+    db.commit()
+    cache.clear_prefix(f"analytics:{business_id}:")
+    db.refresh(campaign)
+    return campaign
 
