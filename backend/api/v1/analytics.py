@@ -16,6 +16,7 @@ from analytics.business_analytics import (
     get_product_performance,
 )
 from analytics.cart_recovery import get_cart_recovery_opportunities
+from analytics.channel_attribution import get_channel_attribution_analytics
 from analytics.cohort_analytics import get_cohort_retention_matrix
 from analytics.competitor_intelligence import (
     create_competitor_listing,
@@ -227,4 +228,13 @@ def regional_geography_analytics(
 ) -> dict[str, Any]:
     """Return revenue, order count, AOV, and repeat buyer rate across countries and top cities."""
     return get_geography_analytics(db, current_user.business_id or 1)
+
+
+@router.get("/channels")
+def channel_attribution_analytics(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Return channel revenue share, gross margin, AOV, and discount dependency."""
+    return get_channel_attribution_analytics(db, current_user.business_id or 1)
 
