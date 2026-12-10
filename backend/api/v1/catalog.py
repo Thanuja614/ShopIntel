@@ -20,10 +20,13 @@ from backend.schemas.commerce import (
 from backend.schemas.common import MessageResponse, PaginatedResponse
 from backend.services.catalog_service import (
     adjust_inventory,
+    archive_product,
     create_category,
     create_product,
     create_supplier,
+    get_product_price_history,
     list_categories,
+    list_inventory_movements,
     list_products,
     list_suppliers,
     to_product_response,
@@ -148,4 +151,36 @@ def adjust_product_inventory(
         message="Inventory updated successfully.",
         detail=f"product_id={inv.product_id}, quantity_on_hand={inv.quantity_on_hand}",
     )
+
+
+@router.delete("/products/{product_id}", response_model=MessageResponse)
+def soft_archive_product(
+    product_id: int,
+    current_user: User = Depends(require_roles("admin", "business_owner")),
+    db: Session = Depends(get_db),
+) -> MessageResponse:
+    """Soft-archive a product SKU."""
+    product = archive_product(db, current_user.business_id or 1, product_id, actor_user_id=current_user.id)
+    return MessageResponse(message=f"Product '{product.sku}' archived.")
+
+
+@router.get("/products/{product_id}/price-history")
+def product_price_history(
+    product_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    """Return historical price changes for a product SKU."""
+    return get_product_price_history(db, current_user.business_id or 1, product_id)
+
+
+@router.get("/inventory/movements")
+def inventory_movements_ledger(
+    product_id: int | None = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=300),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    """Return immutable inventory stock movement ledger."""
+    return list_inventory_movements(db, current_user.business_id or 1, product_id=product_id, limit=limit)
 
