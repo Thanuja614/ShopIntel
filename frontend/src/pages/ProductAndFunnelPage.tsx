@@ -2,7 +2,15 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { apiRequest } from "../api/client";
 import { ErrorState, LoadingState } from "../components/DataState";
-import { MetricStrip, PageHeader, PaginationBar, Panel, StatusBadge, TabBar } from "../components/UiPrimitives";
+import {
+  ConfirmDialog,
+  MetricStrip,
+  PageHeader,
+  PaginationBar,
+  Panel,
+  StatusBadge,
+  TabBar,
+} from "../components/UiPrimitives";
 
 export const ProductAndFunnelPage: React.FC = () => {
   const [tab, setTab] = useState("catalog");
@@ -11,42 +19,149 @@ export const ProductAndFunnelPage: React.FC = () => {
   const [returnsData, setReturnsData] = useState<any>(null);
   const [returnMl, setReturnMl] = useState<any>(null);
   const [funnelData, setFunnelData] = useState<any>(null);
+  const [categoriesList, setCategoriesList] = useState<Array<{ id: number; name: string }>>([]);
+  const [movements, setMovements] = useState<any[]>([]);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [banner, setBanner] = useState("");
+
+  // Create Product modal state
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newSku, setNewSku] = useState("");
+  const [newName, setNewName] = useState("");
+  const [newCatId, setNewCatId] = useState<number | "">("");
+  const [newUnitPrice, setNewUnitPrice] = useState("49.99");
+  const [newCostPrice, setNewCostPrice] = useState("22.00");
+  const [newInitStock, setNewInitStock] = useState("60");
+  const [newReorderPt, setNewReorderPt] = useState("15");
+
+  // Edit Price & History modal state
+  const [selectedProduct, setSelectedProduct] = useState<any>(null);
+  const [editUnitPrice, setEditUnitPrice] = useState("");
+  const [editCostPrice, setEditCostPrice] = useState("");
+  const [priceHistory, setPriceHistory] = useState<any[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState<any>(null);
+
   const pageSize = 15;
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const [p, lc, ret, retPred, f] = await Promise.all([
+      const [p, lc, ret, retPred, f, cats, movs] = await Promise.all([
         apiRequest("/analytics/products"),
         apiRequest("/analytics/lifecycle"),
         apiRequest("/analytics/returns"),
         apiRequest("/intelligence/return-prediction"),
         apiRequest("/analytics/cart-funnel"),
+        apiRequest<Array<{ id: number; name: string }>>("/catalog/categories"),
+        apiRequest<any[]>("/catalog/inventory/movements?limit=120"),
       ]);
       setProdData(p);
       setLifecycleData(lc);
       setReturnsData(ret);
       setReturnMl(retPred);
       setFunnelData(f);
+      setCategoriesList(cats);
+      setMovements(movs);
+      if (cats.length > 0 && newCatId === "") {
+        setNewCatId(cats[0].id);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load merchandising analytics");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [newCatId]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
+  const handleCreateProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCatId) return;
+    setError("");
+    try {
+      const created = await apiRequest<any>("/catalog/products", {
+        method: "POST",
+        body: JSON.stringify({
+          sku: newSku.trim(),
+          name: newName.trim(),
+          category_id: Number(newCatId),
+          unit_price: Number(newUnitPrice),
+          cost_price: Number(newCostPrice),
+          initial_stock: Number(newInitStock),
+          reorder_point: Number(newReorderPt),
+        }),
+      });
+      setCreateOpen(false);
+      setNewSku("");
+      setNewName("");
+      setBanner(`Created SKU ${created.sku} (${created.name}) with ${created.stock_on_hand} units in stock.`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create product SKU");
+    }
+  };
+
+  const openPriceModal = async (product: any) => {
+    setSelectedProduct(product);
+    setEditUnitPrice(String(product.unit_price ?? 0));
+    setEditCostPrice(String(product.cost_price ?? 0));
+    setHistoryLoading(true);
+    try {
+      const hist = await apiRequest<any[]>(`/catalog/products/${product.product_id}/price-history`);
+      setPriceHistory(hist);
+    } catch {
+      setPriceHistory([]);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const handleUpdatePrice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedProduct) return;
+    setError("");
+    try {
+      await apiRequest(`/catalog/products/${selectedProduct.product_id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          unit_price: Number(editUnitPrice),
+          cost_price: Number(editCostPrice),
+        }),
+      });
+      setBanner(`Updated pricing for ${selectedProduct.sku} to $${Number(editUnitPrice).toFixed(2)}.`);
+      setSelectedProduct(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update product pricing");
+    }
+  };
+
+  const handleArchiveProduct = async () => {
+    if (!archiveTarget) return;
+    const target = archiveTarget;
+    setArchiveTarget(null);
+    setError("");
+    try {
+      const res = await apiRequest<{ message: string }>(`/catalog/products/${target.product_id}`, {
+        method: "DELETE",
+      });
+      setBanner(res.message);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to archive SKU");
+    }
+  };
+
   if (loading) return <LoadingState label="Analyzing catalog performance, lifecycle stages, and return risk..." />;
-  if (error) return <ErrorState message={error} onRetry={load} />;
+  if (error && !prodData) return <ErrorState message={error} onRetry={load} />;
   if (!prodData || !lifecycleData || !returnsData || !funnelData) return null;
 
   const categories: string[] = prodData.category_performance.map((c: any) => c.category);
@@ -89,9 +204,24 @@ export const ProductAndFunnelPage: React.FC = () => {
               }}
               className="w-52 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs"
             />
+            <button
+              type="button"
+              onClick={() => setCreateOpen(true)}
+              className="rounded bg-slate-900 px-3 py-1 text-xs font-semibold text-white hover:bg-slate-800"
+            >
+              + New SKU
+            </button>
           </>
         }
       />
+
+      {error && (
+        <div className="rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{error}</div>
+      )}
+
+      {banner && (
+        <div className="rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">{banner}</div>
+      )}
 
       <MetricStrip
         items={[
@@ -129,6 +259,7 @@ export const ProductAndFunnelPage: React.FC = () => {
           { key: "lifecycle", label: "Product Lifecycle (PLM)" },
           { key: "returns", label: "Returns & Fraud Signals", badge: returnsData.summary.flagged_customers },
           { key: "funnel", label: "Cart & Checkout Funnel" },
+          { key: "movements", label: "Inventory Ledger", badge: movements.length },
         ]}
       />
 
@@ -162,7 +293,9 @@ export const ProductAndFunnelPage: React.FC = () => {
                     <th className="px-4 py-2 text-right">Margin</th>
                     <th className="px-4 py-2 text-right">Conv %</th>
                     <th className="px-4 py-2 text-right">Return %</th>
+                    <th className="px-4 py-2 text-right">Price</th>
                     <th className="px-4 py-2 text-right">Stock</th>
+                    <th className="px-4 py-2 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -176,7 +309,26 @@ export const ProductAndFunnelPage: React.FC = () => {
                       <td className="px-4 py-2 text-right tabular-nums">{p.margin_pct}%</td>
                       <td className="px-4 py-2 text-right tabular-nums">{p.conversion_rate_pct}%</td>
                       <td className="px-4 py-2 text-right tabular-nums">{p.return_rate_pct}%</td>
+                      <td className="px-4 py-2 text-right tabular-nums">${Number(p.unit_price ?? 0).toFixed(2)}</td>
                       <td className="px-4 py-2 text-right tabular-nums">{p.stock_on_hand}</td>
+                      <td className="px-4 py-2 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void openPriceModal(p)}
+                            className="rounded border border-slate-300 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                          >
+                            Price / History
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setArchiveTarget(p)}
+                            className="rounded border border-rose-200 px-2 py-0.5 text-[11px] font-medium text-rose-700 hover:bg-rose-50"
+                          >
+                            Archive
+                          </button>
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -348,6 +500,246 @@ export const ProductAndFunnelPage: React.FC = () => {
           </Panel>
         </div>
       )}
+
+      {tab === "movements" && (
+        <Panel
+          title="Immutable Inventory Movement Ledger"
+          subtitle="Audit-grade stock changes across initial stocking, order fulfillment, manual adjustments, and customer returns."
+          noPadding
+        >
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-500">
+                  <th className="px-4 py-2">SKU</th>
+                  <th className="px-4 py-2">Product</th>
+                  <th className="px-4 py-2 text-right">Qty Delta</th>
+                  <th className="px-4 py-2">Reason</th>
+                  <th className="px-4 py-2">Reference</th>
+                  <th className="px-4 py-2 text-right">Timestamp</th>
+                </tr>
+              </thead>
+              <tbody>
+                {movements.map((m: any) => (
+                  <tr key={m.id} className="border-b border-slate-100 hover:bg-slate-50">
+                    <td className="px-4 py-2 font-mono text-[11px] text-slate-500">{m.sku}</td>
+                    <td className="px-4 py-2 font-medium text-slate-900">{m.product_name}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">
+                      <StatusBadge tone={m.change_qty >= 0 ? "success" : "danger"}>
+                        {m.change_qty >= 0 ? `+${m.change_qty}` : m.change_qty}
+                      </StatusBadge>
+                    </td>
+                    <td className="px-4 py-2 text-slate-700">{m.reason}</td>
+                    <td className="px-4 py-2 font-mono text-[11px] text-slate-500">{m.reference_id || "—"}</td>
+                    <td className="px-4 py-2 text-right text-slate-500">{new Date(m.created_at).toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+      )}
+
+      {createOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <form
+            onSubmit={handleCreateProduct}
+            className="w-full max-w-md space-y-3 rounded border border-slate-200 bg-white p-5 shadow-lg"
+          >
+            <h3 className="text-sm font-semibold text-slate-900">Create Product SKU</h3>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="mb-1 block font-medium text-slate-700">SKU Code</label>
+                <input
+                  required
+                  value={newSku}
+                  onChange={(e) => setNewSku(e.target.value)}
+                  placeholder="SKU-NEW-001"
+                  className="w-full rounded border border-slate-300 px-2.5 py-1.5"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-medium text-slate-700">Category</label>
+                <select
+                  required
+                  value={newCatId}
+                  onChange={(e) => setNewCatId(Number(e.target.value))}
+                  className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5"
+                >
+                  {categoriesList.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-span-2">
+                <label className="mb-1 block font-medium text-slate-700">Product Name</label>
+                <input
+                  required
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Enterprise Analytics Wireless Scanner"
+                  className="w-full rounded border border-slate-300 px-2.5 py-1.5"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-medium text-slate-700">Unit Price ($)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  required
+                  value={newUnitPrice}
+                  onChange={(e) => setNewUnitPrice(e.target.value)}
+                  className="w-full rounded border border-slate-300 px-2.5 py-1.5"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-medium text-slate-700">Cost Price ($)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  required
+                  value={newCostPrice}
+                  onChange={(e) => setNewCostPrice(e.target.value)}
+                  className="w-full rounded border border-slate-300 px-2.5 py-1.5"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-medium text-slate-700">Initial Stock</label>
+                <input
+                  type="number"
+                  required
+                  value={newInitStock}
+                  onChange={(e) => setNewInitStock(e.target.value)}
+                  className="w-full rounded border border-slate-300 px-2.5 py-1.5"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-medium text-slate-700">Reorder Point</label>
+                <input
+                  type="number"
+                  required
+                  value={newReorderPt}
+                  onChange={(e) => setNewReorderPt(e.target.value)}
+                  className="w-full rounded border border-slate-300 px-2.5 py-1.5"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setCreateOpen(false)}
+                className="rounded border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+              >
+                Create SKU
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {selectedProduct && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="w-full max-w-lg space-y-4 rounded border border-slate-200 bg-white p-5 shadow-lg">
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">{selectedProduct.name}</h3>
+                <p className="font-mono text-[11px] text-slate-500">SKU: {selectedProduct.sku}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedProduct(null)}
+                className="text-xs text-slate-500 hover:text-slate-900"
+              >
+                Close
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdatePrice} className="grid grid-cols-2 gap-3 border-b border-slate-200 pb-4 text-xs">
+              <div>
+                <label className="mb-1 block font-medium text-slate-700">Unit Price ($)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  required
+                  value={editUnitPrice}
+                  onChange={(e) => setEditUnitPrice(e.target.value)}
+                  className="w-full rounded border border-slate-300 px-2.5 py-1.5"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-medium text-slate-700">Cost Price ($)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  required
+                  value={editCostPrice}
+                  onChange={(e) => setEditCostPrice(e.target.value)}
+                  className="w-full rounded border border-slate-300 px-2.5 py-1.5"
+                />
+              </div>
+              <div className="col-span-2 flex justify-end">
+                <button
+                  type="submit"
+                  className="rounded bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                >
+                  Save Price Update
+                </button>
+              </div>
+            </form>
+
+            <div>
+              <h4 className="mb-2 text-xs font-semibold text-slate-800">Recorded Price History</h4>
+              {historyLoading ? (
+                <p className="text-xs text-slate-500">Loading history...</p>
+              ) : priceHistory.length === 0 ? (
+                <p className="text-xs text-slate-500">No historical price changes recorded yet for this SKU.</p>
+              ) : (
+                <div className="max-h-44 overflow-y-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-[11px] text-slate-500">
+                        <th className="py-1">Old</th>
+                        <th className="py-1">New</th>
+                        <th className="py-1">Reason</th>
+                        <th className="py-1 text-right">Date</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {priceHistory.map((h: any) => (
+                        <tr key={h.id} className="border-b border-slate-100">
+                          <td className="py-1 tabular-nums">${Number(h.old_price).toFixed(2)}</td>
+                          <td className="py-1 font-medium tabular-nums">${Number(h.new_price).toFixed(2)}</td>
+                          <td className="py-1 text-slate-600">{h.change_reason || "manual_update"}</td>
+                          <td className="py-1 text-right text-slate-500">
+                            {new Date(h.recorded_at).toLocaleDateString()}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(archiveTarget)}
+        title="Archive Product SKU"
+        description={`Soft-archive ${archiveTarget?.sku ?? ""} (${archiveTarget?.name ?? ""})? Historical orders and ledger entries remain preserved.`}
+        confirmLabel="Archive SKU"
+        onConfirm={() => void handleArchiveProduct()}
+        onCancel={() => setArchiveTarget(null)}
+      />
     </div>
   );
 };
