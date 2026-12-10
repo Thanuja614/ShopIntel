@@ -156,6 +156,8 @@ export const InventoryPage: React.FC = () => {
                   <th className="px-4 py-2 text-right">SKUs</th>
                   <th className="px-4 py-2 text-right">COGS Spend</th>
                   <th className="px-4 py-2 text-right">Return %</th>
+                  <th className="px-4 py-2 text-right">Reorder Units</th>
+                  <th className="px-4 py-2 text-right">Est. PO Cost</th>
                   <th className="px-4 py-2 text-right">Score</th>
                   <th className="px-4 py-2">Risk</th>
                 </tr>
@@ -169,6 +171,10 @@ export const InventoryPage: React.FC = () => {
                     <td className="px-4 py-2.5 text-right tabular-nums">{s.sku_count}</td>
                     <td className="px-4 py-2.5 text-right tabular-nums">${s.purchase_cogs_value.toLocaleString()}</td>
                     <td className="px-4 py-2.5 text-right tabular-nums">{s.return_rate_pct}%</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{s.recommended_reorder_units ?? 0}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">
+                      ${Number(s.estimated_po_cost ?? 0).toLocaleString()}
+                    </td>
                     <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{s.performance_score}</td>
                     <td className="px-4 py-2.5">
                       <StatusBadge
@@ -204,12 +210,34 @@ export const InventoryPage: React.FC = () => {
 export const MarketingPage: React.FC = () => {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [statusMsg, setStatusMsg] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
 
-  useEffect(() => {
+  const loadMarketing = () => {
+    setLoading(true);
     apiRequest("/analytics/marketing")
       .then(setData)
+      .catch((err) => setErrorMsg(err instanceof Error ? err.message : "Failed to load marketing data"))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadMarketing();
   }, []);
+
+  const updateCampaignStatus = async (campaignId: number, name: string, status: string) => {
+    setErrorMsg("");
+    try {
+      await apiRequest(`/commerce/campaigns/${campaignId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      setStatusMsg(`Campaign "${name}" updated to ${status}.`);
+      loadMarketing();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to update campaign status");
+    }
+  };
 
   if (loading || !data) return <LoadingState label="Computing campaign ROI, ROAS, CAC, and segment attribution..." />;
 
@@ -219,6 +247,15 @@ export const MarketingPage: React.FC = () => {
         title="Advanced Marketing Intelligence"
         subtitle="Campaign ROI, customer segment attribution, conversion efficiency, and promotional discount impact."
       />
+
+      {errorMsg && (
+        <div className="rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{errorMsg}</div>
+      )}
+      {statusMsg && (
+        <div className="rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+          {statusMsg}
+        </div>
+      )}
 
       <MetricStrip
         items={[
@@ -290,6 +327,7 @@ export const MarketingPage: React.FC = () => {
                 <th className="px-4 py-2 text-right">ROI %</th>
                 <th className="px-4 py-2 text-right">CAC</th>
                 <th className="px-4 py-2 text-right">Conv %</th>
+                <th className="px-4 py-2">Status Control</th>
               </tr>
             </thead>
             <tbody>
@@ -303,6 +341,19 @@ export const MarketingPage: React.FC = () => {
                   <td className="px-4 py-2.5 text-right text-emerald-700 tabular-nums">{c.roi_pct}%</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">${c.cac}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{c.conversion_rate_pct}%</td>
+                  <td className="px-4 py-2.5">
+                    <select
+                      aria-label={`Status for ${c.name}`}
+                      value={c.status}
+                      onChange={(e) => void updateCampaignStatus(c.id, c.name, e.target.value)}
+                      className="rounded border border-slate-300 bg-white px-2 py-1 text-[11px] capitalize"
+                    >
+                      <option value="active">active</option>
+                      <option value="paused">paused</option>
+                      <option value="completed">completed</option>
+                      <option value="draft">draft</option>
+                    </select>
+                  </td>
                 </tr>
               ))}
             </tbody>
