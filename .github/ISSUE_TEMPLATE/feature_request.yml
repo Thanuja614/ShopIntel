@@ -1,0 +1,7 @@
+name: Feature Request
+description: Propose a new BI metric, predictor, or UI view
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
