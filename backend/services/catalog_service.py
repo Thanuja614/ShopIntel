@@ -321,3 +321,99 @@ def adjust_inventory(
     db.refresh(inv)
     return inv
 
+
+def archive_product(
+    db: Session,
+    business_id: int,
+    product_id: int,
+    actor_user_id: int | None = None,
+) -> Product:
+    """Soft-archive a product SKU so historical orders stay intact."""
+    product = (
+        db.query(Product)
+        .filter(Product.id == product_id, Product.business_id == business_id)
+        .first()
+    )
+    if not product:
+        raise NotFoundError("Product not found.")
+    product.is_active = False
+    record_audit_log(
+        db,
+        action="product.archived",
+        resource_type="product",
+        resource_id=str(product.id),
+        user_id=actor_user_id,
+        business_id=business_id,
+        details={"sku": product.sku},
+    )
+    db.commit()
+    cache.clear_prefix(f"analytics:{business_id}:")
+    db.refresh(product)
+    return product
+
+
+def get_product_price_history(
+    db: Session,
+    business_id: int,
+    product_id: int,
+) -> list[dict]:
+    """Return chronological price change history for a single product."""
+    product = (
+        db.query(Product)
+        .filter(Product.id == product_id, Product.business_id == business_id)
+        .first()
+    )
+    if not product:
+        raise NotFoundError("Product not found.")
+    rows = (
+        db.query(ProductPriceHistory)
+        .filter(
+            ProductPriceHistory.business_id == business_id,
+            ProductPriceHistory.product_id == product_id,
+        )
+        .order_by(ProductPriceHistory.recorded_at.desc())
+        .all()
+    )
+    return [
+        {
+            "id": r.id,
+            "product_id": r.product_id,
+            "old_price": round(r.old_price, 2),
+            "new_price": round(r.new_price, 2),
+            "change_reason": r.change_reason,
+            "recorded_at": r.recorded_at,
+        }
+        for r in rows
+    ]
+
+
+def list_inventory_movements(
+    db: Session,
+    business_id: int,
+    product_id: int | None = None,
+    limit: int = 100,
+) -> list[dict]:
+    """Return immutable inventory movement ledger entries."""
+    query = (
+        db.query(InventoryMovement, Inventory.product_id, Product.sku, Product.name)
+        .join(Inventory, InventoryMovement.inventory_id == Inventory.id)
+        .join(Product, Inventory.product_id == Product.id)
+        .filter(Inventory.business_id == business_id)
+    )
+    if product_id is not None:
+        query = query.filter(Inventory.product_id == product_id)
+    rows = query.order_by(InventoryMovement.created_at.desc()).limit(limit).all()
+    return [
+        {
+            "id": mov.id,
+            "product_id": pid,
+            "sku": sku,
+            "product_name": pname,
+            "change_qty": mov.change_qty,
+            "reason": mov.reason,
+            "reference_id": mov.reference_id,
+            "created_at": mov.created_at,
+        }
+        for mov, pid, sku, pname in rows
+    ]
+
