@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from backend.api.deps import get_current_user, require_roles
 from backend.db.models.auth import User
 from backend.db.session import get_db
+from forecasting.backtester import run_rolling_forecast_backtest
 from forecasting.sales_forecaster import run_sales_forecast
 from ml_engine.anomaly_and_simulator import (
     detect_sales_anomalies,
@@ -54,6 +55,15 @@ def sales_forecast(
 ) -> dict[str, Any]:
     """Run multi-model sales forecasting (Ridge, RandomForest, GradientBoosting, XGBoost)."""
     return run_sales_forecast(db, current_user.business_id or 1, horizon_days=horizon_days)
+
+
+@router.get("/forecast/backtest")
+def sales_forecast_backtest(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Evaluate forecasting candidates using rolling expanding-window cross-validation."""
+    return run_rolling_forecast_backtest(db, current_user.business_id or 1)
 
 
 @router.get("/trends")
