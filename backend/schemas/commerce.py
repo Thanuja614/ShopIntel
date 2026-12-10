@@ -126,6 +126,16 @@ class CustomerCreate(BaseModel):
     acquisition_channel: str = "organic"
 
 
+class CustomerUpdate(BaseModel):
+    """Update customer profile attributes or segment label."""
+
+    full_name: str | None = Field(default=None, min_length=2, max_length=150)
+    email: EmailStr | None = None
+    city: str | None = None
+    country: str | None = None
+    segment_label: str | None = Field(default=None, max_length=60)
+
+
 class CustomerResponse(BaseModel):
     """Customer summary."""
 

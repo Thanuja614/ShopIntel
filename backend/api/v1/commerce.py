@@ -14,6 +14,7 @@ from backend.schemas.commerce import (
     CartEventRequest,
     CustomerCreate,
     CustomerResponse,
+    CustomerUpdate,
     OrderCreate,
     OrderResponse,
 )
@@ -22,6 +23,7 @@ from backend.services.commerce_service import (
     create_campaign,
     create_customer,
     create_order,
+    get_customer_by_id,
     get_order_by_id,
     list_campaigns,
     list_customers,
@@ -30,6 +32,7 @@ from backend.services.commerce_service import (
     process_order_item_return,
     record_cart_event,
     to_order_response,
+    update_customer,
     update_order_status,
 )
 
@@ -70,6 +73,35 @@ def add_customer(
 ) -> CustomerResponse:
     """Create a new customer profile."""
     customer = create_customer(db, current_user.business_id or 1, payload)
+    return CustomerResponse.model_validate(customer)
+
+
+@router.get("/customers/{customer_id}", response_model=CustomerResponse)
+def get_customer(
+    customer_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> CustomerResponse:
+    """Retrieve a single customer profile."""
+    customer = get_customer_by_id(db, current_user.business_id or 1, customer_id)
+    return CustomerResponse.model_validate(customer)
+
+
+@router.patch("/customers/{customer_id}", response_model=CustomerResponse)
+def patch_customer(
+    customer_id: int,
+    payload: CustomerUpdate,
+    current_user: User = Depends(require_roles("admin", "business_owner", "staff")),
+    db: Session = Depends(get_db),
+) -> CustomerResponse:
+    """Update customer profile attributes or manual segment label."""
+    customer = update_customer(
+        db,
+        current_user.business_id or 1,
+        customer_id,
+        payload,
+        actor_user_id=current_user.id,
+    )
     return CustomerResponse.model_validate(customer)
 
 

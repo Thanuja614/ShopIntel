@@ -23,6 +23,7 @@ from backend.schemas.commerce import (
     CampaignCreate,
     CartEventRequest,
     CustomerCreate,
+    CustomerUpdate,
     OrderCreate,
     OrderItemResponse,
     OrderResponse,
@@ -86,6 +87,48 @@ def list_customers(
         .all()
     )
     return items, total
+
+
+def get_customer_by_id(db: Session, business_id: int, customer_id: int) -> Customer:
+    """Fetch a single customer belonging to the business."""
+    customer = (
+        db.query(Customer)
+        .filter(Customer.id == customer_id, Customer.business_id == business_id)
+        .first()
+    )
+    if not customer:
+        raise NotFoundError(f"Customer {customer_id} not found.")
+    return customer
+
+
+def update_customer(
+    db: Session,
+    business_id: int,
+    customer_id: int,
+    payload: CustomerUpdate,
+    actor_user_id: int | None = None,
+) -> Customer:
+    """Update mutable customer contact fields or segment override and record audit log."""
+    customer = get_customer_by_id(db, business_id, customer_id)
+    updates = payload.model_dump(exclude_unset=True)
+    for field, value in updates.items():
+        if field == "email" and value is not None:
+            value = value.lower().strip()
+        setattr(customer, field, value)
+
+    record_audit_log(
+        db,
+        action="customer.updated",
+        resource_type="customer",
+        resource_id=str(customer.id),
+        user_id=actor_user_id,
+        business_id=business_id,
+        details=updates,
+    )
+    db.commit()
+    cache.clear_prefix(f"analytics:{business_id}:")
+    db.refresh(customer)
+    return customer
 
 
 def to_order_response(order: Order) -> OrderResponse:
@@ -266,6 +309,48 @@ def list_orders(
         .all()
     )
     return items, total
+
+
+def get_customer_by_id(db: Session, business_id: int, customer_id: int) -> Customer:
+    """Fetch a single customer belonging to the business."""
+    customer = (
+        db.query(Customer)
+        .filter(Customer.id == customer_id, Customer.business_id == business_id)
+        .first()
+    )
+    if not customer:
+        raise NotFoundError(f"Customer {customer_id} not found.")
+    return customer
+
+
+def update_customer(
+    db: Session,
+    business_id: int,
+    customer_id: int,
+    payload: CustomerUpdate,
+    actor_user_id: int | None = None,
+) -> Customer:
+    """Update mutable customer contact fields or segment override and record audit log."""
+    customer = get_customer_by_id(db, business_id, customer_id)
+    updates = payload.model_dump(exclude_unset=True)
+    for field, value in updates.items():
+        if field == "email" and value is not None:
+            value = value.lower().strip()
+        setattr(customer, field, value)
+
+    record_audit_log(
+        db,
+        action="customer.updated",
+        resource_type="customer",
+        resource_id=str(customer.id),
+        user_id=actor_user_id,
+        business_id=business_id,
+        details=updates,
+    )
+    db.commit()
+    cache.clear_prefix(f"analytics:{business_id}:")
+    db.refresh(customer)
+    return customer
 
 
 def get_order_by_id(db: Session, business_id: int, order_id: int) -> Order:
