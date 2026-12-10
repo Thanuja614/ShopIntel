@@ -1,0 +1,6 @@
+groups:
+  - name: shopintel-api
+    rules:
+      - alert: HighAnalyticsLatency
+        expr: histogram_quantile(0.95, rate(shopintel_http_duration_seconds_bucket[5m])) > 0.5
+        for: 3m
