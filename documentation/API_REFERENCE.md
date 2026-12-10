@@ -3,6 +3,12 @@
 Base prefix: `/api/v1` (OpenAPI interactive schema served at `/docs` and `/openapi.json`).
 All protected endpoints require an `Authorization: Bearer <access_token>` JWT signed with `HS256` whose `UserSession.jti` is not revoked.
 
+## 0. System Health & Runtime Probes (Root)
+
+- `GET /health` — Basic liveness probe (`{"status": "ok", "service": "shopintel-api"}`).
+- `GET /health/ready` — Readiness probe validating SQL connectivity plus seeded business and user counts.
+- `GET /health/metrics` — Operational diagnostics reporting uptime, active cache backend/stats, and document store backend.
+
 ## 1. Authentication & Profile (`/api/v1/auth`)
 
 | Method | Path | Access | Purpose |
@@ -25,8 +31,10 @@ All protected endpoints require an `Authorization: Bearer <access_token>` JWT si
 |---|---|---|---|
 | `GET` | `/catalog/categories` | All authenticated | List business categories |
 | `POST` | `/catalog/categories` | `admin`, `business_owner`, `staff` | Create product category |
+| `PATCH` | `/catalog/categories/{category_id}` | `admin`, `business_owner`, `staff` | Update category name/slug or description |
 | `GET` | `/catalog/suppliers` | All authenticated | List suppliers and lead times |
 | `POST` | `/catalog/suppliers` | `admin`, `business_owner`, `staff` | Register supplier |
+| `PATCH` | `/catalog/suppliers/{supplier_id}` | `admin`, `business_owner`, `staff` | Update supplier lead times or reliability score |
 | `GET` | `/catalog/products` | All authenticated | Search and paginate catalog SKUs |
 | `POST` | `/catalog/products` | `admin`, `business_owner`, `staff` | Create SKU with initial inventory ledger entry |
 | `PATCH` | `/catalog/products/{product_id}` | `admin`, `business_owner`, `staff` | Update price/metadata and log price history |
@@ -40,7 +48,9 @@ All protected endpoints require an `Authorization: Bearer <access_token>` JWT si
 | Method | Path | Roles | Purpose |
 |---|---|---|---|
 | `GET` | `/commerce/customers` | All authenticated | Search & paginate customers with LTV/segment info |
-| `POST` | `/commerce/customers` | `admin`, `business_owner`, `staff` | Create customer record |
+| `POST` | `/commerce/customers` | `admin`, `business_owner`, `staff`, `analyst` | Create customer record |
+| `GET` | `/commerce/customers/{customer_id}` | All authenticated | Retrieve single customer profile |
+| `PATCH` | `/commerce/customers/{customer_id}` | `admin`, `business_owner`, `staff` | Update customer contact fields or segment override |
 | `GET` | `/commerce/orders` | All authenticated | Paginate orders |
 | `POST` | `/commerce/orders` | `admin`, `business_owner`, `staff` | Place order with stock validation & ledger deduction |
 | `GET` | `/commerce/orders/{order_id}` | All authenticated | Fetch single order header + line items |
@@ -50,6 +60,7 @@ All protected endpoints require an `Authorization: Bearer <access_token>` JWT si
 | `POST` | `/commerce/cart-events` | `admin`, `business_owner`, `staff` | Log shopping cart / abandonment event |
 | `GET` | `/commerce/campaigns` | All authenticated | List marketing campaigns |
 | `POST` | `/commerce/campaigns` | `admin`, `business_owner`, `analyst` | Launch or record a marketing campaign |
+| `PATCH` | `/commerce/campaigns/{campaign_id}` | `admin`, `business_owner`, `analyst` | Update campaign status, budget, or metrics |
 
 ## 4. Analytics Workspaces (`/api/v1/analytics`)
 
@@ -66,10 +77,13 @@ All protected endpoints require an `Authorization: Bearer <access_token>` JWT si
 - `GET /analytics/returns` — Return reason breakdown and high-velocity fraud signal screening.
 - `GET /analytics/suppliers` — Supplier reliability and delay tracking.
 - `GET /analytics/cohorts` — Monthly buyer acquisition cohort retention matrix (`M0..Mn`).
+- `GET /analytics/cart-recovery` — Stock-verified abandoned cart recovery queue and SKU eligibility.
+- `GET /analytics/geography` — Country and city revenue share, AOV, and repeat buyer rates.
+- `GET /analytics/channels` — Channel revenue share, gross margin contribution, and promo dependency.
 
 ## 5. ML & Predictive Intelligence (`/api/v1/intelligence`)
 
-- `GET /intelligence/forecast` — Multi-horizon demand/revenue forecast (`Ridge`, `RandomForest`, `GradientBoosting`, `XGBoost`).
+- `GET /intelligence/forecast` & `GET /intelligence/forecast/backtest` — Multi-horizon demand/revenue forecast and 2-fold rolling CV backtester (`Ridge`, `RandomForest`, `GradientBoosting`, `XGBoost`).
 - `GET /intelligence/trends` — Seasonal indices, category momentum, emerging SKU slopes, and peak shopping windows.
 - `GET /intelligence/churn` — Customer churn probability classification (`RandomForestClassifier`).
 - `GET /intelligence/recommendations` & `GET /intelligence/association-rules` — Cosine item similarity and Apriori co-purchase rules.
@@ -79,11 +93,13 @@ All protected endpoints require an `Authorization: Bearer <access_token>` JWT si
 - `GET /intelligence/purchase-prediction` — `GradientBoostingClassifier` repeat purchase probabilities and loyalty scores.
 - `GET /intelligence/return-prediction` — `RandomForestRegressor` per-SKU return rate prediction.
 - `GET /intelligence/model-registry` & `POST /intelligence/retrain` — Cross-model evaluation registry and cache-clearing retrain trigger.
+- `POST /intelligence/optimize-sku-price` — Single-SKU elasticity curve & profit-maximizing price optimizer.
+- `GET /intelligence/next-best-offer/{customer_id}` — Personalized Win-Back / Retention / VIP Next-Best-Offer recommender.
 
 ## 6. Datasets, BI, Reporting, Automation & Admin
 
-- `/api/v1/datasets`: `GET /`, `POST /upload`, `GET /quality`, `GET /logs`, `POST /seed-synthetic`
+- `/api/v1/datasets`: `GET /`, `POST /upload`, `GET /quality`, `GET /logs`, `POST /seed-synthetic`, `GET /export/{entity}` (`products`/`customers`/`orders` CSV)
 - `/api/v1/bi`: `GET /kpi-comparison`, `GET /views`, `POST /views`, `DELETE /views/{view_id}`
 - `/api/v1/reports`: `GET /`, `POST /generate` (`csv`/`xlsx`/`pdf`), `GET /{report_id}/download`
 - `/api/v1/automation`: `GET /rules`, `POST /run`, `GET /snapshots`
-- `/api/v1/admin`: `GET /overview`, `GET /users`, `PATCH /users/{user_id}`, `GET /roles`, `GET /businesses`, `POST /businesses`, `GET /audit-logs`, `GET /login-activities`, `GET /notifications`, `POST /notifications/{id}/read`, `POST /cache/clear`
+- `/api/v1/admin`: `GET /overview`, `GET /users`, `PATCH /users/{user_id}`, `GET /roles`, `GET /businesses`, `POST /businesses`, `GET /audit-logs` (`?action&resource_type&user_id`), `GET /audit-logs/summary`, `GET /login-activities`, `GET /notifications`, `POST /notifications/{id}/read`, `POST /cache/clear`
